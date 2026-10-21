@@ -1,0 +1,206 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "XexusUniversalMatrixSchema",
+  "version": "2.0.0-Universal",
+  "description": "Single Source of Truth for the 22 Universal Paradigm Matrix Intents.",
+  "intents": [
+    {
+      "name": "get",
+      "category": "vault",
+      "direction": "request_reply",
+      "targetRole": "both",
+      "wirePrefix": "xexus/req",
+      "description": "Queries an entity address from the Xexus Vault with automatic State Memory cache verification.",
+      "returns": "object"
+    },
+    {
+      "name": "create",
+      "category": "vault",
+      "direction": "request_reply",
+      "targetRole": "both",
+      "wirePrefix": "xexus/req",
+      "description": "Instantiates a new state entity inside the Xexus Vault with collision protection.",
+      "returns": "object"
+    },
+    {
+      "name": "update",
+      "category": "vault",
+      "direction": "request_reply",
+      "targetRole": "both",
+      "wirePrefix": "xexus/req",
+      "description": "Performs an atomic attribute merge into an existing Vault entity, advancing the revision counter.",
+      "returns": "object"
+    },
+    {
+      "name": "replace",
+      "category": "vault",
+      "direction": "request_reply",
+      "targetRole": "both",
+      "wirePrefix": "xexus/req",
+      "description": "Replaces the entire entity record in the Vault with a fresh payload snapshot.",
+      "returns": "object"
+    },
+    {
+      "name": "drop",
+      "category": "vault",
+      "direction": "request_reply",
+      "targetRole": "both",
+      "wirePrefix": "xexus/req",
+      "description": "Permanently purges an entity address from the Vault and evicts memory barriers.",
+      "returns": "object"
+    },
+    {
+      "name": "inspect",
+      "category": "vault",
+      "direction": "request_reply",
+      "targetRole": "both",
+      "wirePrefix": "xexus/req",
+      "description": "Returns metadata attributes (revision, update timestamp, byte size) without loading payload.",
+      "returns": "object"
+    },
+    {
+      "name": "live",
+      "category": "realtime",
+      "direction": "stream",
+      "targetRole": "edge",
+      "wirePrefix": "xexus/live",
+      "description": "Subscribes the client tunnel to an ongoing live reactive stream over the Mesh.",
+      "returns": "stream"
+    },
+    {
+      "name": "feed",
+      "category": "realtime",
+      "direction": "broadcast",
+      "targetRole": "both",
+      "wirePrefix": "xexus/feed",
+      "description": "Dispatches high-frequency continuous data frames into the Xexus Mesh Engine.",
+      "returns": "void"
+    },
+    {
+      "name": "signal",
+      "category": "realtime",
+      "direction": "broadcast",
+      "targetRole": "both",
+      "wirePrefix": "xexus/signal",
+      "description": "Fires lightweight ephemeral trigger pulses with zero database overhead.",
+      "returns": "void"
+    },
+    {
+      "name": "query",
+      "category": "rpc",
+      "direction": "request_reply",
+      "targetRole": "both",
+      "wirePrefix": "xexus/req",
+      "description": "Executes a synchronous distributed query graph across backend workers.",
+      "returns": "object"
+    },
+    {
+      "name": "mutate",
+      "category": "rpc",
+      "direction": "request_reply",
+      "targetRole": "both",
+      "wirePrefix": "xexus/req",
+      "description": "Dispatches synchronous command mutations requiring transactional confirmations.",
+      "returns": "object"
+    },
+    {
+      "name": "sub",
+      "category": "rpc",
+      "direction": "stream",
+      "targetRole": "both",
+      "wirePrefix": "xexus/sub",
+      "description": "Attaches a reactive graph observer to listen for localized state transitions.",
+      "returns": "stream"
+    },
+    {
+      "name": "call",
+      "category": "rpc",
+      "direction": "request_reply",
+      "targetRole": "both",
+      "wirePrefix": "xexus/req",
+      "description": "Executes direct remote procedure calls routed to registered Mesh backend workers.",
+      "returns": "object"
+    },
+    {
+      "name": "emit",
+      "category": "bus",
+      "direction": "broadcast",
+      "targetRole": "worker",
+      "wirePrefix": "xexus/events",
+      "description": "Publishes an immutable event to the persistent Xexus Mesh stream.",
+      "returns": "void"
+    },
+    {
+      "name": "listen",
+      "category": "bus",
+      "direction": "stream",
+      "targetRole": "worker",
+      "wirePrefix": "xexus/listen",
+      "description": "Subscribes a backend worker group to consume persistent event streams.",
+      "returns": "stream"
+    },
+    {
+      "name": "bridge",
+      "category": "bus",
+      "direction": "request_reply",
+      "targetRole": "worker",
+      "wirePrefix": "xexus/bridge",
+      "description": "Ingests data from external bridges, recording audit entries in the Vault.",
+      "returns": "object"
+    },
+    {
+      "name": "sql",
+      "category": "specialized",
+      "direction": "request_reply",
+      "targetRole": "worker",
+      "wirePrefix": "xexus/req",
+      "description": "Executes direct administrative SQL evaluations within the Vault.",
+      "returns": "array"
+    },
+    {
+      "name": "soap",
+      "category": "specialized",
+      "direction": "request_reply",
+      "targetRole": "both",
+      "wirePrefix": "xexus/req",
+      "description": "Normalizes enterprise XML envelopes into standardized Xexus structures.",
+      "returns": "object"
+    },
+    {
+      "name": "blob",
+      "category": "specialized",
+      "direction": "request_reply",
+      "targetRole": "both",
+      "wirePrefix": "xexus/req",
+      "description": "Transfers arbitrary binary assets to and from Vault object storage.",
+      "returns": "binary"
+    },
+    {
+      "name": "coap",
+      "category": "specialized",
+      "direction": "broadcast",
+      "targetRole": "both",
+      "wirePrefix": "xexus/req",
+      "description": "Ingests compact telemetry from constrained hardware devices.",
+      "returns": "void"
+    },
+    {
+      "name": "iot",
+      "category": "specialized",
+      "direction": "broadcast",
+      "targetRole": "both",
+      "wirePrefix": "xexus/req",
+      "description": "Streams microsecond-stamped time-series records directly into the Vault.",
+      "returns": "void"
+    },
+    {
+      "name": "raw",
+      "category": "specialized",
+      "direction": "request_reply",
+      "targetRole": "both",
+      "wirePrefix": "xexus/req",
+      "description": "Bypasses transformations for zero-overhead binary pipe streaming.",
+      "returns": "binary"
+    }
+  ]
+}

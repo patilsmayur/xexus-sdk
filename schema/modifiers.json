@@ -1,0 +1,139 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "XexusAdvancedModifiersSchema",
+  "version": "2.0.0-Universal",
+  "description": "Single Source of Truth for the 17 Advanced Modifiers in the Xexus Ecosystem.",
+  "modifiers": [
+    {
+      "name": "@safe",
+      "flag": "safe",
+      "header": "x-xexus-idemp-token",
+      "scope": "both",
+      "description": "Enforces distributed idempotency via State Memory barriers, rejecting duplicates.",
+      "type": "string"
+    },
+    {
+      "name": "@sync",
+      "flag": "sync",
+      "header": "x-xexus-sync",
+      "scope": "both",
+      "description": "Dispatches real-time reactive invalidation pulses across the Mesh on state mutation.",
+      "type": "boolean"
+    },
+    {
+      "name": "@defer",
+      "flag": "defer",
+      "header": "x-xexus-defer",
+      "scope": "both",
+      "description": "Delegates execution to an asynchronous background Xexus Concurrent Thread.",
+      "type": "boolean"
+    },
+    {
+      "name": "->",
+      "flag": "projection",
+      "header": "x-xexus-projection",
+      "scope": "both",
+      "description": "Applies in-memory field projection masks, stripping unrequested JSON keys.",
+      "type": "string"
+    },
+    {
+      "name": "@paginate",
+      "flag": "paginate",
+      "header": "x-xexus-limit",
+      "secondaryHeader": "x-xexus-offset",
+      "scope": "both",
+      "description": "Generates cursor-based slice pagination with metadata headers.",
+      "type": "object"
+    },
+    {
+      "name": "@latest",
+      "flag": "latest",
+      "scope": "edge",
+      "description": "Client filter dropping superseded responses when newer requests resolve.",
+      "type": "boolean"
+    },
+    {
+      "name": "@queue",
+      "flag": "queue",
+      "scope": "edge",
+      "description": "Client-side leaky-bucket packet throttle preventing network inundation.",
+      "type": "boolean"
+    },
+    {
+      "name": "@retry",
+      "flag": "retry",
+      "scope": "edge",
+      "description": "Automatic exponential backoff retry mechanism paired with @safe idempotency.",
+      "type": "object"
+    },
+    {
+      "name": "@cache",
+      "flag": "cache",
+      "scope": "edge",
+      "description": "Stores state responses in local memory/IndexedDB for instant offline reads.",
+      "type": "number"
+    },
+    {
+      "name": "|",
+      "flag": "pipe",
+      "scope": "edge",
+      "description": "Hybrid pipe combining initial state fetch with real-time stream subscription.",
+      "type": "boolean"
+    },
+    {
+      "name": "[ + ]",
+      "flag": "batch",
+      "scope": "both",
+      "description": "Executes array batches concurrently over dedicated Xexus Threads.",
+      "type": "boolean"
+    },
+    {
+      "name": "xexus.commit()",
+      "flag": "commit",
+      "scope": "edge",
+      "description": "Flushes and synchronizes offline mutation journals once connection recovers.",
+      "type": "boolean"
+    },
+    {
+      "name": "@alert",
+      "flag": "alert",
+      "header": "x-xexus-alert-target",
+      "titleHeader": "x-xexus-alert-title",
+      "scope": "both",
+      "description": "Triggers urgent visible pager notifications and alarms on target mobile devices.",
+      "type": "string"
+    },
+    {
+      "name": "@wake",
+      "flag": "wake",
+      "header": "x-xexus-wake-target",
+      "scope": "both",
+      "description": "Dispatches silent background wake pulses to awaken mobile applications.",
+      "type": "string"
+    },
+    {
+      "name": "@trx",
+      "flag": "trx",
+      "header": "x-xexus-trx",
+      "scope": "both",
+      "description": "Coordinates atomic dual-writes pairing Vault storage with Outbox staging.",
+      "type": "boolean"
+    },
+    {
+      "name": "@jitter",
+      "flag": "jitter",
+      "header": "x-xexus-client-id",
+      "scope": "both",
+      "description": "Enforces token-bucket rate limits and burst protection at the Edge Tunnel.",
+      "type": "string"
+    },
+    {
+      "name": "@migrate",
+      "flag": "migrate",
+      "header": "x-xexus-version",
+      "scope": "both",
+      "description": "Mutates legacy payload formats in RAM before matrix handlers execute.",
+      "type": "string"
+    }
+  ]
+}

@@ -1,0 +1,36 @@
+# Node / TypeScript
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Flutter / Dart
+.dart_tool/
+.packages
+build/
+.flutter-plugins
+.flutter-plugins-dependencies
+
+# Python
+__pycache__/
+*.py[cod]
+*.class
+*.egg-info/
+.pytest_cache/
+
+# Java / Kotlin
+.gradle/
+build/
+target/
+*.class
+*.jar
+
+# Swift
+.build/
+.swiftpm/
+*.xcodeproj/
+
+# IDE & OS
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

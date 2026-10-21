@@ -1,0 +1,20 @@
+{
+  "name": "@xexus/client",
+  "version": "2.0.0",
+  "description": "Xexus Universal Dual-Role Client SDK (Edge Consumer & Mesh Worker)",
+  "main": "dist/index.js",
+  "module": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "dependencies": {},
+  "devDependencies": {},
+  "keywords": [
+    "xexus",
+    "gateway",
+    "edge",
+    "mesh",
+    "vault",
+    "realtime"
+  ],
+  "author": "Xexus OS Core Team",
+  "license": "Proprietary"
+}
