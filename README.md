@@ -241,7 +241,7 @@ Task {
 import 'package:xexus_flutter/xexus_flutter.dart';
 
 // Automatically connects to Xexus Edge via XEXUS_EDGE_URL or custom endpoint
-final api = XexusEdge(endpoint: 'ws://155.248.219.168:80/edge/ws');
+final api = XexusEdge(endpoint: 'ws://95.134.163.18/edge/ws');
 
 void checkout() async {
   final receipt = await api.call(

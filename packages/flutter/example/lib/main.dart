@@ -51,7 +51,7 @@ class _XexusDashboardScreenState extends State<XexusDashboardScreen> {
   void initState() {
     super.initState();
     // Connects to Xexus Edge persistent streaming tunnel
-    _edge = XexusEdge(endpoint: 'ws://155.248.219.168:80/edge/ws');
+    _edge = XexusEdge(endpoint: 'ws://95.134.163.18/edge/ws');
 
     // Subscribe to live telemetry pulse
     _liveSub = _edge.live('sys/telemetry', (payload) {

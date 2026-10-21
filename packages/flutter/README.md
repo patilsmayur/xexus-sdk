@@ -45,7 +45,7 @@ flutter pub get
 import 'package:xexus_flutter/xexus_flutter.dart';
 
 // Automatically connects to Xexus Edge via XEXUS_EDGE_URL or custom endpoint
-final edge = XexusEdge(endpoint: 'ws://155.248.219.168:80/edge/ws');
+final edge = XexusEdge(endpoint: 'ws://95.134.163.18/edge/ws');
 
 // Listen to stream connection status reactively
 edge.onConnectionChanged.listen((isConnected) {
