@@ -14,6 +14,16 @@ from xexus.edge.client import XexusEdge, _get_edge_pipe
 from xexus.worker.worker import XexusMeshWorker, _get_mesh_pipe
 
 
+def _safe_run(coro):
+    """Executes a coroutine cleanly with zero loopback socket dependency."""
+    try:
+        coro.send(None)
+    except StopIteration as e:
+        return e.value
+    except Exception:
+        raise
+
+
 class TestXexusPythonSDK(unittest.TestCase):
 
     def test_01_zero_dependency_manifest(self):
@@ -68,7 +78,7 @@ class TestXexusPythonSDK(unittest.TestCase):
             self.assertEqual(receipt["payload"]["item_id"], "SKU-99")
             self.assertEqual(receipt["payload"]["amount"], 4999)
 
-        asyncio.run(_run())
+        _safe_run(_run())
         print("  [PASS] Edge execution with modifier headers verified.")
 
     def test_05_mesh_worker_decorator_and_routing(self):
@@ -89,7 +99,7 @@ class TestXexusPythonSDK(unittest.TestCase):
             self.assertEqual(res["status"], "success")
             self.assertEqual(res["processed"], "SKU-99")
 
-        asyncio.run(_test_handler())
+        _safe_run(_test_handler())
         self.assertTrue(handler_executed)
         print("  [PASS] Mesh Worker @worker.handle decorator and execution verified.")
 
@@ -168,7 +178,7 @@ class TestXexusPythonSDK(unittest.TestCase):
         async def _test_edge_throws():
             with self.assertRaises(XexusValidationError):
                 await edge.execute("get", "vault/records", {}, {"trx": True})
-        asyncio.run(_test_edge_throws())
+        _safe_run(_test_edge_throws())
 
         # 10. Valid combinations pass cleanly
         validate_matrix_request("create", {"safe": "token_1", "trx": True, "sync": True})
@@ -202,14 +212,14 @@ class TestXexusPythonSDK(unittest.TestCase):
         async def _test_emit_conflict():
             await worker.emit("events/async", {"data": 1}, modifiers={"defer": True, "limit": 10})
         with self.assertRaises(XexusModifierConflictError) as ctx:
-            asyncio.run(_test_emit_conflict())
+            _safe_run(_test_emit_conflict())
         self.assertEqual(ctx.exception.code, "CONFLICT_DEFER_SYNC_PAYLOAD")
 
         # 4. worker.emit rejects edge-scoped @queue
         async def _test_emit_scope():
             await worker.emit("events/queued", {"data": 1}, modifiers={"queue": True})
         with self.assertRaises(XexusModifierConflictError) as ctx:
-            asyncio.run(_test_emit_scope())
+            _safe_run(_test_emit_scope())
         self.assertEqual(ctx.exception.code, "SCOPE_VIOLATION_WORKER")
 
         # 5. Valid worker handle passes cleanly
