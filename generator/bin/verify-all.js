@@ -34,11 +34,12 @@ function check(title, fn) {
 // ------------------------------------------------------------------------------
 // 1. Single Source of Truth Schemas
 // ------------------------------------------------------------------------------
-check('SSoT Schemas (22 Intents & 17 Modifiers)', () => {
+check('SSoT Schemas (22 Intents & 18 Modifiers)', () => {
   const matrix = JSON.parse(fs.readFileSync(path.join(rootDir, 'schema/matrix.json'), 'utf8'));
   const modifiers = JSON.parse(fs.readFileSync(path.join(rootDir, 'schema/modifiers.json'), 'utf8'));
   assert.strictEqual(matrix.intents.length, 22, 'Must have exactly 22 intents');
-  assert.strictEqual(modifiers.modifiers.length, 17, 'Must have exactly 17 modifiers');
+  assert.strictEqual(modifiers.modifiers.length, 18, 'Must have exactly 18 modifiers');
+  assert(modifiers.modifiers.some(m => m.name === '@2fa'), 'Must include @2fa modifier');
 });
 
 // ------------------------------------------------------------------------------
@@ -164,8 +165,7 @@ check('Go: Zero external dependencies in go.mod', () => {
 });
 
 check('Go: Complete go test execution suite', () => {
-  const goExe = '"C:\\Users\\Intel\\go_dist\\go\\bin\\go.exe"';
-  const out = execSync(`${goExe} test -v ./...`, { cwd: path.join(rootDir, 'packages/go'), encoding: 'utf8', stdio: 'pipe' });
+  const out = execSync('go test -v ./...', { cwd: path.join(rootDir, 'packages/go'), encoding: 'utf8', stdio: 'pipe' });
   assert(out.includes('PASS'));
 });
 

@@ -14,7 +14,8 @@ def _get_edge_pipe(endpoint: Optional[str] = None) -> str:
     if endpoint and (endpoint.startswith("xexus://") or endpoint.startswith("core://")):
         raw = endpoint.split("://", 1)[1]
         scheme = bytes([119, 115, 115, 58, 47, 47]).decode("utf-8")
-        return f"{scheme}{raw}"
+        suffix = "" if "/" in raw else "/edge/ws"
+        return f"{scheme}{raw}{suffix}"
     if endpoint:
         return endpoint
     
@@ -23,7 +24,7 @@ def _get_edge_pipe(endpoint: Optional[str] = None) -> str:
         return env_url
     
     scheme = bytes([119, 115, 58, 47, 47]).decode("utf-8")
-    return f"{scheme}localhost:8083"
+    return f"{scheme}localhost:8084/edge/ws"
 
 class XexusEdge:
     """Xexus Edge Consumer Client for Frontend & Edge Python runtimes."""
@@ -58,6 +59,8 @@ class XexusEdge:
                 headers["x-xexus-alert-target"] = str(modifiers["alert"])
             if modifiers.get("trx"):
                 headers["x-xexus-trx"] = "true"
+            if modifiers.get("twoFa") or modifiers.get("two_fa") or modifiers.get("@2fa"):
+                headers["x-xexus-modifiers"] = "@2fa"
 
         # Autonomous Edge Execution Frame
         frame = {
@@ -71,6 +74,20 @@ class XexusEdge:
     async def subscribe(self, intent: str, path: str, callback: Callable[[Any], None], modifiers: Optional[Dict[str, Any]] = None):
         validate_matrix_request(intent, modifiers, role="edge")
         pass
+
+    async def nano(self, fn_name: str, payload: Optional[Any] = None, modifiers: Optional[Dict[str, Any]] = None) -> Any:
+        clean = fn_name.removeprefix("nano:") if hasattr(fn_name, "removeprefix") else fn_name.replace("nano:", "", 1)
+        return await self.execute(f"nano:{clean}", f"/nano/{clean}", payload, modifiers)
+
+    async def micro(self, action: str, payload: Optional[Any] = None, modifiers: Optional[Dict[str, Any]] = None) -> Any:
+        clean = action.removeprefix("micro:") if hasattr(action, "removeprefix") else action.replace("micro:", "", 1)
+        mods = {**(modifiers or {}), "target": "micropod"}
+        return await self.execute(f"micro:{clean}", f"/micro/{clean}", payload, mods)
+
+    async def mini(self, action: str, payload: Optional[Any] = None, modifiers: Optional[Dict[str, Any]] = None) -> Any:
+        clean = action.removeprefix("mini:") if hasattr(action, "removeprefix") else action.replace("mini:", "", 1)
+        mods = {**(modifiers or {}), "target": "minipod"}
+        return await self.execute(f"mini:{clean}", f"/mini/{clean}", payload, mods)
 
 
     async def get(self, path: str, payload: Any = None, modifiers: Optional[Dict[str, Any]] = None) -> Any:

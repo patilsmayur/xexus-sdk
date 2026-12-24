@@ -102,6 +102,7 @@ export interface XexusModifiers {
   trx?: boolean;         // @trx atomic outbox transaction
   jitter?: string;       // @jitter client identifier
   migrate?: string;      // @migrate schema version
+  twoFa?: boolean;       // @2fa step-up sudo 2FA verification
   [key: string]: any;
 }
 
@@ -185,7 +186,7 @@ export const UNIVERSAL_MODIFIERS = [
   '@safe', '@trx', '@sync', '@defer',
   '@projection', '->', '@paginate', '@limit', '@offset',
   '@latest', '@queue', '@retry', '@cache',
-  '@alert', '@wake', '@jitter', '@migrate', '@commit'
+  '@alert', '@wake', '@jitter', '@migrate', '@commit', '@2fa'
 ] as const;
 
 export class XexusValidationError extends Error {
@@ -571,17 +572,18 @@ function getEdgePipe(endpoint?: string): string {
     const raw = endpoint.replace(/^xexus:\\/\\//, "").replace(/^core:\\/\\//, "");
     const protocolBytes = new Uint8Array([${WSS_BYTES.join(', ')}]);
     const scheme = new TextDecoder().decode(protocolBytes);
-    return \`\${scheme}\${raw}\`;
+    const suffix = raw.includes("/") ? "" : "/edge/ws";
+    return \`\${scheme}\${raw}\${suffix}\`;
   }
   if (endpoint) return endpoint;
   
-  // Obfuscated default: ws://localhost:8083 or wss://edge.xexus.io
+  // Obfuscated default: ws://localhost:8084/edge/ws or wss://edge.xexus.io
   const envUrl = typeof process !== 'undefined' && process.env ? process.env.XEXUS_EDGE_URL : undefined;
   if (envUrl) return envUrl;
 
   const protocolBytes = new Uint8Array([${WS_BYTES.join(', ')}]);
   const scheme = new TextDecoder().decode(protocolBytes);
-  return \`\${scheme}localhost:8083\`;
+  return \`\${scheme}localhost:8084/edge/ws\`;
 }
 
 class XexusSecurePipe {
@@ -700,6 +702,9 @@ export class XexusEdge {
     if (modifiers.trx) headers["x-xexus-trx"] = "true";
     if (modifiers.jitter) headers["x-xexus-client-id"] = modifiers.jitter;
     if (modifiers.migrate) headers["x-xexus-version"] = modifiers.migrate;
+    if (modifiers.twoFa || modifiers['@2fa']) {
+      headers["x-xexus-modifiers"] = headers["x-xexus-modifiers"] ? \`\${headers["x-xexus-modifiers"]} @2fa\` : "@2fa";
+    }
 
     return headers;
   }
@@ -782,6 +787,24 @@ export class XexusEdge {
         if (set.size === 0) this.subscriptions.delete(path);
       }
     };
+  }
+
+  /** Execute a NanoPod edge function (intent: nano:<fnName>) */
+  nano<T = any>(fnName: string, payload?: any, modifiers?: XexusModifiers): Promise<T> {
+    const clean = fnName.replace(/^nano:/, '');
+    return this.execute<T>(\`nano:\${clean}\`, \`/nano/\${clean}\`, payload, modifiers);
+  }
+
+  /** Invoke a MicroPod backend intent (intent: micro:<action>) */
+  micro<T = any>(action: string, payload?: any, modifiers?: XexusModifiers): Promise<T> {
+    const clean = action.replace(/^micro:/, '');
+    return this.execute<T>(\`micro:\${clean}\`, \`/micro/\${clean}\`, payload, { ...(modifiers || {}), target: 'micropod' } as any);
+  }
+
+  /** Invoke a MiniPod GPU intent (intent: mini:<action>) */
+  mini<T = any>(action: string, payload?: any, modifiers?: XexusModifiers): Promise<T> {
+    const clean = action.replace(/^mini:/, '');
+    return this.execute<T>(\`mini:\${clean}\`, \`/mini/\${clean}\`, payload, { ...(modifiers || {}), target: 'minipod' } as any);
   }
 
 ${edgeMethods}
@@ -987,6 +1010,7 @@ export interface XexusModifiers {
   trx?: boolean;
   jitter?: string;
   migrate?: string;
+  twoFa?: boolean;
   [key: string]: any;
 }
 
@@ -1154,7 +1178,7 @@ UNIVERSAL_MODIFIERS = (
     "@safe", "@trx", "@sync", "@defer",
     "@projection", "->", "@paginate", "@limit", "@offset",
     "@latest", "@queue", "@retry", "@cache",
-    "@alert", "@wake", "@jitter", "@migrate", "@commit"
+    "@alert", "@wake", "@jitter", "@migrate", "@commit", "@2fa"
 )
 
 
@@ -1366,7 +1390,8 @@ def _get_edge_pipe(endpoint: Optional[str] = None) -> str:
     if endpoint and (endpoint.startswith("xexus://") or endpoint.startswith("core://")):
         raw = endpoint.split("://", 1)[1]
         scheme = bytes([${WSS_BYTES.join(', ')}]).decode("utf-8")
-        return f"{scheme}{raw}"
+        suffix = "" if "/" in raw else "/edge/ws"
+        return f"{scheme}{raw}{suffix}"
     if endpoint:
         return endpoint
     
@@ -1375,7 +1400,7 @@ def _get_edge_pipe(endpoint: Optional[str] = None) -> str:
         return env_url
     
     scheme = bytes([${WS_BYTES.join(', ')}]).decode("utf-8")
-    return f"{scheme}localhost:8083"
+    return f"{scheme}localhost:8084/edge/ws"
 
 class XexusEdge:
     """Xexus Edge Consumer Client for Frontend & Edge Python runtimes."""
@@ -1410,6 +1435,8 @@ class XexusEdge:
                 headers["x-xexus-alert-target"] = str(modifiers["alert"])
             if modifiers.get("trx"):
                 headers["x-xexus-trx"] = "true"
+            if modifiers.get("twoFa") or modifiers.get("two_fa") or modifiers.get("@2fa"):
+                headers["x-xexus-modifiers"] = "@2fa"
 
         # Autonomous Edge Execution Frame
         frame = {
@@ -1423,6 +1450,20 @@ class XexusEdge:
     async def subscribe(self, intent: str, path: str, callback: Callable[[Any], None], modifiers: Optional[Dict[str, Any]] = None):
         validate_matrix_request(intent, modifiers, role="edge")
         pass
+
+    async def nano(self, fn_name: str, payload: Optional[Any] = None, modifiers: Optional[Dict[str, Any]] = None) -> Any:
+        clean = fn_name.removeprefix("nano:") if hasattr(fn_name, "removeprefix") else fn_name.replace("nano:", "", 1)
+        return await self.execute(f"nano:{clean}", f"/nano/{clean}", payload, modifiers)
+
+    async def micro(self, action: str, payload: Optional[Any] = None, modifiers: Optional[Dict[str, Any]] = None) -> Any:
+        clean = action.removeprefix("micro:") if hasattr(action, "removeprefix") else action.replace("micro:", "", 1)
+        mods = {**(modifiers or {}), "target": "micropod"}
+        return await self.execute(f"micro:{clean}", f"/micro/{clean}", payload, mods)
+
+    async def mini(self, action: str, payload: Optional[Any] = None, modifiers: Optional[Dict[str, Any]] = None) -> Any:
+        clean = action.removeprefix("mini:") if hasattr(action, "removeprefix") else action.replace("mini:", "", 1)
+        mods = {**(modifiers or {}), "target": "minipod"}
+        return await self.execute(f"mini:{clean}", f"/mini/{clean}", payload, mods)
 
 ${pyEdgeMethods}
 `;
@@ -1822,7 +1863,7 @@ class XexusEdge(
                 val raw = url.substring("xexus://".length)
                 return String(WSS_BYTES, StandardCharsets.UTF_8) + raw
             }
-            return url ?: (String(WSS_BYTES, StandardCharsets.UTF_8) + "localhost:8083")
+            return url ?: (String(WSS_BYTES, StandardCharsets.UTF_8) + "localhost:8084/edge/ws")
         }
 
         fun validateMatrixRequest(intent: String, modifiers: Map<String, Any>? = null, role: String = "both") {
@@ -1875,6 +1916,33 @@ class XexusEdge(
                 if (o < 0) throw XexusModifierConflictError("Invalid @offset=$o: must be >= 0.", "INVALID_OFFSET")
             }
         }
+    }
+
+    fun buildHeaders(modifiers: Map<String, Any>?): Map<String, String> {
+        val headers = mutableMapOf<String, String>()
+        if (modifiers == null) return headers
+        if (modifiers["twoFa"] == true || modifiers["two_fa"] == true || modifiers["@2fa"] == true) {
+            headers["x-xexus-modifiers"] = "@2fa"
+        }
+        return headers
+    }
+
+    suspend fun nano(fnName: String, payload: Map<String, Any>? = null, modifiers: Map<String, Any>? = null): Map<String, Any> {
+        val clean = fnName.removePrefix("nano:")
+        validateMatrixRequest("nano:\$clean", modifiers)
+        return mapOf("status" to "success", "intent" to "nano:\$clean", "path" to "/nano/\$clean", "payload" to (payload ?: emptyMap()))
+    }
+
+    suspend fun micro(action: String, payload: Map<String, Any>? = null, modifiers: Map<String, Any>? = null): Map<String, Any> {
+        val clean = action.removePrefix("micro:")
+        validateMatrixRequest("micro:\$clean", modifiers)
+        return mapOf("status" to "success", "intent" to "micro:\$clean", "path" to "/micro/\$clean", "payload" to (payload ?: emptyMap()))
+    }
+
+    suspend fun mini(action: String, payload: Map<String, Any>? = null, modifiers: Map<String, Any>? = null): Map<String, Any> {
+        val clean = action.removePrefix("mini:")
+        validateMatrixRequest("mini:\$clean", modifiers)
+        return mapOf("status" to "success", "intent" to "mini:\$clean", "path" to "/mini/\$clean", "payload" to (payload ?: emptyMap()))
     }
 
 ${ktEdgeMethods}}
@@ -2081,9 +2149,36 @@ public actor XexusEdge {
             self.endpoint = scheme + raw
         } else {
             let scheme = String(decoding: XexusEdge.wssBytes, as: UTF8.self)
-            self.endpoint = endpoint ?? (scheme + "localhost:8083")
+            self.endpoint = endpoint ?? (scheme + "localhost:8084/edge/ws")
         }
         self.token = token ?? ProcessInfo.processInfo.environment["XEXUS_API_KEY"]
+    }
+
+    public static func buildHeaders(modifiers: [String: Any]?) -> [String: String] {
+        var headers: [String: String] = [:]
+        guard let mods = modifiers else { return headers }
+        if (mods["twoFa"] as? Bool == true) || (mods["two_fa"] as? Bool == true) || (mods["@2fa"] as? Bool == true) {
+            headers["x-xexus-modifiers"] = "@2fa"
+        }
+        return headers
+    }
+
+    public func nano(fnName: String, payload: [String: Any]? = nil, modifiers: [String: Any]? = nil) async throws -> [String: Any] {
+        let clean = fnName.hasPrefix("nano:") ? String(fnName.dropFirst(5)) : fnName
+        try XexusEdge.validateMatrixRequest(intent: "nano:\\(clean)", modifiers: modifiers)
+        return ["status": "success", "intent": "nano:\\(clean)", "path": "/nano/\\(clean)", "payload": payload ?? [:]]
+    }
+
+    public func micro(action: String, payload: [String: Any]? = nil, modifiers: [String: Any]? = nil) async throws -> [String: Any] {
+        let clean = action.hasPrefix("micro:") ? String(action.dropFirst(6)) : action
+        try XexusEdge.validateMatrixRequest(intent: "micro:\\(clean)", modifiers: modifiers)
+        return ["status": "success", "intent": "micro:\\(clean)", "path": "/micro/\\(clean)", "payload": payload ?? [:]]
+    }
+
+    public func mini(action: String, payload: [String: Any]? = nil, modifiers: [String: Any]? = nil) async throws -> [String: Any] {
+        let clean = action.hasPrefix("mini:") ? String(action.dropFirst(5)) : action
+        try XexusEdge.validateMatrixRequest(intent: "mini:\\(clean)", modifiers: modifiers)
+        return ["status": "success", "intent": "mini:\\(clean)", "path": "/mini/\\(clean)", "payload": payload ?? [:]]
     }
 
 ${swiftEdgeMethods}}
@@ -2310,11 +2405,20 @@ public class XexusEdge {
         if (url != null) return url;
         String env = System.getenv("XEXUS_EDGE_URL");
         if (env != null) return env;
-        return new String(WS_BYTES, StandardCharsets.UTF_8) + "localhost:8083";
+        return new String(WS_BYTES, StandardCharsets.UTF_8) + "localhost:8084/edge/ws";
     }
 
     public String getEndpoint() {
         return this.endpoint;
+    }
+
+    public static Map<String, String> buildHeaders(Map<String, Object> modifiers) {
+        Map<String, String> headers = new HashMap<>();
+        if (modifiers == null) return headers;
+        if (Boolean.TRUE.equals(modifiers.get("twoFa")) || Boolean.TRUE.equals(modifiers.get("two_fa")) || Boolean.TRUE.equals(modifiers.get("@2fa"))) {
+            headers.put("x-xexus-modifiers", "@2fa");
+        }
+        return headers;
     }
 
     public CompletableFuture<Map<String, Object>> execute(String intent, String path, Map<String, Object> payload, Map<String, Object> modifiers) {
@@ -2323,8 +2427,24 @@ public class XexusEdge {
         res.put("status", "success");
         res.put("intent", intent);
         res.put("path", path);
+        res.put("headers", buildHeaders(modifiers));
         res.put("payload", payload != null ? payload : Collections.emptyMap());
         return CompletableFuture.completedFuture(res);
+    }
+
+    public CompletableFuture<Map<String, Object>> nano(String fnName, Map<String, Object> payload, Map<String, Object> modifiers) {
+        String clean = fnName.startsWith("nano:") ? fnName.substring(5) : fnName;
+        return execute("nano:" + clean, "/nano/" + clean, payload, modifiers);
+    }
+
+    public CompletableFuture<Map<String, Object>> micro(String action, Map<String, Object> payload, Map<String, Object> modifiers) {
+        String clean = action.startsWith("micro:") ? action.substring(6) : action;
+        return execute("micro:" + clean, "/micro/" + clean, payload, modifiers);
+    }
+
+    public CompletableFuture<Map<String, Object>> mini(String action, Map<String, Object> payload, Map<String, Object> modifiers) {
+        String clean = action.startsWith("mini:") ? action.substring(5) : action;
+        return execute("mini:" + clean, "/mini/" + clean, payload, modifiers);
     }
 
 ${javaEdgeMethods}}
@@ -2462,7 +2582,7 @@ public class TestXexusJava {
 
         // 1. Dynamic Endpoint Obfuscation
         XexusEdge defaultEdge = new XexusEdge();
-        assert defaultEdge.getEndpoint().equals("ws://localhost:8083") : "Default pipe must resolve to ws://localhost:8083";
+        assert defaultEdge.getEndpoint().equals("ws://localhost:8084/edge/ws") : "Default pipe must resolve to ws://localhost:8084/edge/ws";
 
         XexusEdge proprietaryEdge = new XexusEdge("xexus://us-east-1.edge");
         assert proprietaryEdge.getEndpoint().equals("wss://us-east-1.edge") : "Proprietary scheme must resolve to wss://us-east-1.edge";
@@ -2901,7 +3021,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"io"
 	"net/http"
 	"time"
 )
@@ -3060,7 +3179,7 @@ func resolveEdgePipe(endpoint string) string {
 \tif env != "" {
 \t\treturn env
 \t}
-\treturn string(wsBytes) + "localhost:8083"
+\treturn string(wsBytes) + "localhost:8084/edge/ws"
 }
 
 type XexusEdge struct {
@@ -3082,6 +3201,17 @@ func NewXexusEdge(endpoint ...string) *XexusEdge {
 \treturn c
 }
 
+func BuildHeaders(modifiers map[string]any) map[string]string {
+\theaders := make(map[string]string)
+\tif modifiers == nil {
+\t\treturn headers
+\t}
+\tif toBool(getVal(modifiers, "twoFa", "two_fa", "@2fa")) {
+\t\theaders["x-xexus-modifiers"] = "@2fa"
+\t}
+\treturn headers
+}
+
 func (c *XexusEdge) Execute(intent, path string, payload map[string]any, modifiers ...map[string]any) (map[string]any, error) {
 \tvar modMap map[string]any
 \tif len(modifiers) > 0 {
@@ -3094,8 +3224,27 @@ func (c *XexusEdge) Execute(intent, path string, payload map[string]any, modifie
 \t\t"status":  "success",
 \t\t"intent":  intent,
 \t\t"path":    path,
+\t\t"headers": BuildHeaders(modMap),
 \t\t"payload": payload,
 \t}, nil
+}
+
+// Nano executes a NanoPod edge function (intent: nano:<fnName>).
+func (c *XexusEdge) Nano(fnName string, payload map[string]any, modifiers ...map[string]any) (map[string]any, error) {
+\tclean := strings.TrimPrefix(fnName, "nano:")
+\treturn c.Execute("nano:"+clean, "/nano/"+clean, payload, modifiers...)
+}
+
+// Micro invokes a MicroPod backend intent (intent: micro:<action>).
+func (c *XexusEdge) Micro(action string, payload map[string]any, modifiers ...map[string]any) (map[string]any, error) {
+\tclean := strings.TrimPrefix(action, "micro:")
+\treturn c.Execute("micro:"+clean, "/micro/"+clean, payload, modifiers...)
+}
+
+// Mini invokes a MiniPod GPU intent (intent: mini:<action>).
+func (c *XexusEdge) Mini(action string, payload map[string]any, modifiers ...map[string]any) (map[string]any, error) {
+\tclean := strings.TrimPrefix(action, "mini:")
+\treturn c.Execute("mini:"+clean, "/mini/"+clean, payload, modifiers...)
 }
 
 ${goEdgeMethods}`;
@@ -3197,8 +3346,8 @@ import (
 
 func TestXexusEdge(t *testing.T) {
 \tedgeDef := NewXexusEdge()
-\tif edgeDef.Endpoint != "ws://localhost:8083" {
-\t\tt.Fatalf("expected ws://localhost:8083, got %s", edgeDef.Endpoint)
+\tif edgeDef.Endpoint != "ws://localhost:8084/edge/ws" {
+\t\tt.Fatalf("expected ws://localhost:8084/edge/ws, got %s", edgeDef.Endpoint)
 \t}
 
 \tedgeProp := NewXexusEdge("xexus://us-east-1.edge")

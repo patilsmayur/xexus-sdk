@@ -32,13 +32,13 @@ console.log('  PASS: Zero plaintext protocol schemes found in compiled bundle.')
 // ------------------------------------------------------------------------------
 console.log('[TEST 3] Testing XexusEdge initialization & proprietary scheme translation...');
 const edgeDefault = new XexusEdge();
-assert.strictEqual(edgeDefault.endpoint, 'ws://localhost:8083');
+assert.strictEqual(edgeDefault.endpoint, 'ws://localhost:8084/edge/ws');
 
 const edgeProprietary = new XexusEdge('xexus://us-east-1.edge');
-assert.strictEqual(edgeProprietary.endpoint, 'wss://us-east-1.edge');
+assert.strictEqual(edgeProprietary.endpoint, 'wss://us-east-1.edge/edge/ws');
 
 const edgeCustom = new XexusEdge('xexus://custom.domain.net:9000');
-assert.strictEqual(edgeCustom.endpoint, 'wss://custom.domain.net:9000');
+assert.strictEqual(edgeCustom.endpoint, 'wss://custom.domain.net:9000/edge/ws');
 console.log('  PASS: Proprietary xexus:// schemes successfully translated via byte arrays.');
 
 // ------------------------------------------------------------------------------

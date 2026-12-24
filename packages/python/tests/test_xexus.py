@@ -37,14 +37,26 @@ class TestXexusPythonSDK(unittest.TestCase):
     def test_02_protocol_obfuscation(self):
         """Verify protocol link obfuscation via byte arrays."""
         default_pipe = _get_edge_pipe()
-        self.assertEqual(default_pipe, "ws://localhost:8083")
+        self.assertEqual(default_pipe, "ws://localhost:8084/edge/ws")
 
         proprietary_pipe = _get_edge_pipe("xexus://us-east-1.edge")
-        self.assertEqual(proprietary_pipe, "wss://us-east-1.edge")
+        self.assertEqual(proprietary_pipe, "wss://us-east-1.edge/edge/ws")
 
         custom_pipe = _get_edge_pipe("xexus://gateway.internal:9000")
-        self.assertEqual(custom_pipe, "wss://gateway.internal:9000")
+        self.assertEqual(custom_pipe, "wss://gateway.internal:9000/edge/ws")
         print("  [PASS] Dynamic byte-array link obfuscation verified.")
+
+    def test_02b_hxp_fast_resume_and_roaming(self):
+        """Verify 0-RTT FastResumeSigner & RoamingManager alignment with xexus-core."""
+        from xexus.transport import FastResumeSigner, RoamingManager
+        signer = FastResumeSigner("sess_py_01", "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff", 0)
+        roaming = RoamingManager(signer)
+        pkt = roaming.build_handover_resume_packet(1700000000)
+        self.assertEqual(pkt["session_id"], "sess_py_01")
+        self.assertEqual(pkt["counter"], 1)
+        self.assertEqual(len(pkt["proof_hex"]), 32)
+        self.assertTrue(roaming.accept_sequenced_event(1))
+        self.assertFalse(roaming.accept_sequenced_event(1))
 
     def test_03_universal_22_intents_presence(self):
         """Verify that all universal matrix intents exist on XexusEdge."""

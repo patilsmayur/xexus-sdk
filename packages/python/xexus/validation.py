@@ -23,7 +23,7 @@ UNIVERSAL_MODIFIERS = (
     "@safe", "@trx", "@sync", "@defer",
     "@projection", "->", "@paginate", "@limit", "@offset",
     "@latest", "@queue", "@retry", "@cache",
-    "@alert", "@wake", "@jitter", "@migrate", "@commit"
+    "@alert", "@wake", "@jitter", "@migrate", "@commit", "@2fa"
 )
 
 
@@ -264,6 +264,12 @@ VALIDATOR_MAP: Dict[str, Any] = {
             "flag": "migrate",
             "scope": "both",
             "type": "string"
+        },
+        {
+            "name": "@2fa",
+            "flag": "twoFa",
+            "scope": "both",
+            "type": "boolean"
         }
     ],
     "readOnlyIntents": [

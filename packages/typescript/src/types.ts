@@ -21,6 +21,7 @@ export interface XexusModifiers {
   trx?: boolean;         // @trx atomic outbox transaction
   jitter?: string;       // @jitter client identifier
   migrate?: string;      // @migrate schema version
+  twoFa?: boolean;       // @2fa step-up sudo 2FA verification
   [key: string]: any;
 }
 

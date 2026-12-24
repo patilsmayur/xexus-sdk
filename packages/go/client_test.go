@@ -6,8 +6,8 @@ import (
 
 func TestXexusEdge(t *testing.T) {
 	edgeDef := NewXexusEdge()
-	if edgeDef.Endpoint != "ws://localhost:8083" {
-		t.Fatalf("expected ws://localhost:8083, got %s", edgeDef.Endpoint)
+	if edgeDef.Endpoint != "ws://localhost:8084/edge/ws" {
+		t.Fatalf("expected ws://localhost:8084/edge/ws, got %s", edgeDef.Endpoint)
 	}
 
 	edgeProp := NewXexusEdge("xexus://us-east-1.edge")

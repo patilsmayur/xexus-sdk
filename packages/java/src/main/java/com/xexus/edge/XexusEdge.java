@@ -141,11 +141,20 @@ public class XexusEdge {
         if (url != null) return url;
         String env = System.getenv("XEXUS_EDGE_URL");
         if (env != null) return env;
-        return new String(WS_BYTES, StandardCharsets.UTF_8) + "localhost:8083";
+        return new String(WS_BYTES, StandardCharsets.UTF_8) + "localhost:8084/edge/ws";
     }
 
     public String getEndpoint() {
         return this.endpoint;
+    }
+
+    public static Map<String, String> buildHeaders(Map<String, Object> modifiers) {
+        Map<String, String> headers = new HashMap<>();
+        if (modifiers == null) return headers;
+        if (Boolean.TRUE.equals(modifiers.get("twoFa")) || Boolean.TRUE.equals(modifiers.get("two_fa")) || Boolean.TRUE.equals(modifiers.get("@2fa"))) {
+            headers.put("x-xexus-modifiers", "@2fa");
+        }
+        return headers;
     }
 
     public CompletableFuture<Map<String, Object>> execute(String intent, String path, Map<String, Object> payload, Map<String, Object> modifiers) {
@@ -154,8 +163,24 @@ public class XexusEdge {
         res.put("status", "success");
         res.put("intent", intent);
         res.put("path", path);
+        res.put("headers", buildHeaders(modifiers));
         res.put("payload", payload != null ? payload : Collections.emptyMap());
         return CompletableFuture.completedFuture(res);
+    }
+
+    public CompletableFuture<Map<String, Object>> nano(String fnName, Map<String, Object> payload, Map<String, Object> modifiers) {
+        String clean = fnName.startsWith("nano:") ? fnName.substring(5) : fnName;
+        return execute("nano:" + clean, "/nano/" + clean, payload, modifiers);
+    }
+
+    public CompletableFuture<Map<String, Object>> micro(String action, Map<String, Object> payload, Map<String, Object> modifiers) {
+        String clean = action.startsWith("micro:") ? action.substring(6) : action;
+        return execute("micro:" + clean, "/micro/" + clean, payload, modifiers);
+    }
+
+    public CompletableFuture<Map<String, Object>> mini(String action, Map<String, Object> payload, Map<String, Object> modifiers) {
+        String clean = action.startsWith("mini:") ? action.substring(5) : action;
+        return execute("mini:" + clean, "/mini/" + clean, payload, modifiers);
     }
 
     /**

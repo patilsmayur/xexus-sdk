@@ -62,7 +62,7 @@ class XexusEdge(
                 val raw = url.substring("xexus://".length)
                 return String(WSS_BYTES, StandardCharsets.UTF_8) + raw
             }
-            return url ?: (String(WSS_BYTES, StandardCharsets.UTF_8) + "localhost:8083")
+            return url ?: (String(WSS_BYTES, StandardCharsets.UTF_8) + "localhost:8084/edge/ws")
         }
 
         fun validateMatrixRequest(intent: String, modifiers: Map<String, Any>? = null, role: String = "both") {
@@ -115,6 +115,33 @@ class XexusEdge(
                 if (o < 0) throw XexusModifierConflictError("Invalid @offset=$o: must be >= 0.", "INVALID_OFFSET")
             }
         }
+    }
+
+    fun buildHeaders(modifiers: Map<String, Any>?): Map<String, String> {
+        val headers = mutableMapOf<String, String>()
+        if (modifiers == null) return headers
+        if (modifiers["twoFa"] == true || modifiers["two_fa"] == true || modifiers["@2fa"] == true) {
+            headers["x-xexus-modifiers"] = "@2fa"
+        }
+        return headers
+    }
+
+    suspend fun nano(fnName: String, payload: Map<String, Any>? = null, modifiers: Map<String, Any>? = null): Map<String, Any> {
+        val clean = fnName.removePrefix("nano:")
+        validateMatrixRequest("nano:$clean", modifiers)
+        return mapOf("status" to "success", "intent" to "nano:$clean", "path" to "/nano/$clean", "payload" to (payload ?: emptyMap()))
+    }
+
+    suspend fun micro(action: String, payload: Map<String, Any>? = null, modifiers: Map<String, Any>? = null): Map<String, Any> {
+        val clean = action.removePrefix("micro:")
+        validateMatrixRequest("micro:$clean", modifiers)
+        return mapOf("status" to "success", "intent" to "micro:$clean", "path" to "/micro/$clean", "payload" to (payload ?: emptyMap()))
+    }
+
+    suspend fun mini(action: String, payload: Map<String, Any>? = null, modifiers: Map<String, Any>? = null): Map<String, Any> {
+        val clean = action.removePrefix("mini:")
+        validateMatrixRequest("mini:$clean", modifiers)
+        return mapOf("status" to "success", "intent" to "mini:$clean", "path" to "/mini/$clean", "payload" to (payload ?: emptyMap()))
     }
 
     /**

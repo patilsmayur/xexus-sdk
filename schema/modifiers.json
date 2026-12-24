@@ -134,6 +134,14 @@
       "scope": "both",
       "description": "Mutates legacy payload formats in RAM before matrix handlers execute.",
       "type": "string"
+    },
+    {
+      "name": "@2fa",
+      "flag": "twoFa",
+      "header": "x-xexus-modifiers",
+      "scope": "both",
+      "description": "Enforces step-up sudo 2FA verification (Passkey/TOTP) before executing sensitive intents.",
+      "type": "boolean"
     }
   ]
 }

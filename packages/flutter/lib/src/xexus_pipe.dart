@@ -18,9 +18,9 @@ class XexusObfuscation {
   // 'ws://'
   static final Uint8List _wsBytes =
       Uint8List.fromList([119, 115, 58, 47, 47]);
-  // 'localhost:8083'
+  // 'localhost:8084/edge/ws'
   static final Uint8List _defaultHost =
-      Uint8List.fromList([108, 111, 99, 97, 108, 104, 111, 115, 116, 58, 56, 48, 56, 51]);
+      Uint8List.fromList([108, 111, 99, 97, 108, 104, 111, 115, 116, 58, 56, 48, 56, 52, 47, 101, 100, 103, 101, 47, 119, 115]);
 
   static String decodeWss() => utf8.decode(_wssBytes);
   static String decodeWs() => utf8.decode(_wsBytes);
@@ -32,7 +32,8 @@ class XexusObfuscation {
         final raw = endpoint
             .replaceFirst(RegExp(r'^xexus:\/\/'), "")
             .replaceFirst(RegExp(r'^core:\/\/'), "");
-        return "${decodeWss()}$raw";
+        final suffix = raw.contains('/') ? '' : '/edge/ws';
+        return "${decodeWss()}$raw$suffix";
       }
       return endpoint;
     }

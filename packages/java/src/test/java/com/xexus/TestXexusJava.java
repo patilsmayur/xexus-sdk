@@ -14,7 +14,7 @@ public class TestXexusJava {
 
         // 1. Dynamic Endpoint Obfuscation
         XexusEdge defaultEdge = new XexusEdge();
-        assert defaultEdge.getEndpoint().equals("ws://localhost:8083") : "Default pipe must resolve to ws://localhost:8083";
+        assert defaultEdge.getEndpoint().equals("ws://localhost:8084/edge/ws") : "Default pipe must resolve to ws://localhost:8084/edge/ws";
 
         XexusEdge proprietaryEdge = new XexusEdge("xexus://us-east-1.edge");
         assert proprietaryEdge.getEndpoint().equals("wss://us-east-1.edge") : "Proprietary scheme must resolve to wss://us-east-1.edge";

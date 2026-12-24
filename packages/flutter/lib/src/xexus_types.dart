@@ -65,6 +65,9 @@ class XexusModifiers {
   /// @migrate - In-RAM JSON schema version
   final String? migrate;
 
+  /// @2fa - Step-up sudo 2FA verification (Passkey/TOTP)
+  final bool? twoFa;
+
   /// Custom modifier flags or parameters
   final Map<String, dynamic>? custom;
 
@@ -87,6 +90,7 @@ class XexusModifiers {
     this.trx,
     this.jitter,
     this.migrate,
+    this.twoFa,
     this.custom,
   });
 
@@ -118,6 +122,7 @@ class XexusModifiers {
     if (trx == true) map['@trx'] = true;
     if (jitter != null) map['@jitter'] = jitter;
     if (migrate != null) map['@migrate'] = migrate;
+    if (twoFa == true) map['@2fa'] = true;
 
     if (custom != null) {
       custom!.forEach((key, value) {

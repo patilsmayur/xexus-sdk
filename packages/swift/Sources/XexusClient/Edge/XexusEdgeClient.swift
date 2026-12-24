@@ -117,9 +117,36 @@ public actor XexusEdge {
             self.endpoint = scheme + raw
         } else {
             let scheme = String(decoding: XexusEdge.wssBytes, as: UTF8.self)
-            self.endpoint = endpoint ?? (scheme + "localhost:8083")
+            self.endpoint = endpoint ?? (scheme + "localhost:8084/edge/ws")
         }
         self.token = token ?? ProcessInfo.processInfo.environment["XEXUS_API_KEY"]
+    }
+
+    public static func buildHeaders(modifiers: [String: Any]?) -> [String: String] {
+        var headers: [String: String] = [:]
+        guard let mods = modifiers else { return headers }
+        if (mods["twoFa"] as? Bool == true) || (mods["two_fa"] as? Bool == true) || (mods["@2fa"] as? Bool == true) {
+            headers["x-xexus-modifiers"] = "@2fa"
+        }
+        return headers
+    }
+
+    public func nano(fnName: String, payload: [String: Any]? = nil, modifiers: [String: Any]? = nil) async throws -> [String: Any] {
+        let clean = fnName.hasPrefix("nano:") ? String(fnName.dropFirst(5)) : fnName
+        try XexusEdge.validateMatrixRequest(intent: "nano:\(clean)", modifiers: modifiers)
+        return ["status": "success", "intent": "nano:\(clean)", "path": "/nano/\(clean)", "payload": payload ?? [:]]
+    }
+
+    public func micro(action: String, payload: [String: Any]? = nil, modifiers: [String: Any]? = nil) async throws -> [String: Any] {
+        let clean = action.hasPrefix("micro:") ? String(action.dropFirst(6)) : action
+        try XexusEdge.validateMatrixRequest(intent: "micro:\(clean)", modifiers: modifiers)
+        return ["status": "success", "intent": "micro:\(clean)", "path": "/micro/\(clean)", "payload": payload ?? [:]]
+    }
+
+    public func mini(action: String, payload: [String: Any]? = nil, modifiers: [String: Any]? = nil) async throws -> [String: Any] {
+        let clean = action.hasPrefix("mini:") ? String(action.dropFirst(5)) : action
+        try XexusEdge.validateMatrixRequest(intent: "mini:\(clean)", modifiers: modifiers)
+        return ["status": "success", "intent": "mini:\(clean)", "path": "/mini/\(clean)", "payload": payload ?? [:]]
     }
 
     /**

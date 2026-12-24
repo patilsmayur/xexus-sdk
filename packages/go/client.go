@@ -28,7 +28,7 @@ func resolveEdgePipe(endpoint string) string {
 	if env != "" {
 		return env
 	}
-	return string(wsBytes) + "localhost:8083"
+	return string(wsBytes) + "localhost:8084/edge/ws"
 }
 
 type XexusEdge struct {
@@ -50,6 +50,17 @@ func NewXexusEdge(endpoint ...string) *XexusEdge {
 	return c
 }
 
+func BuildHeaders(modifiers map[string]any) map[string]string {
+	headers := make(map[string]string)
+	if modifiers == nil {
+		return headers
+	}
+	if toBool(getVal(modifiers, "twoFa", "two_fa", "@2fa")) {
+		headers["x-xexus-modifiers"] = "@2fa"
+	}
+	return headers
+}
+
 func (c *XexusEdge) Execute(intent, path string, payload map[string]any, modifiers ...map[string]any) (map[string]any, error) {
 	var modMap map[string]any
 	if len(modifiers) > 0 {
@@ -62,8 +73,27 @@ func (c *XexusEdge) Execute(intent, path string, payload map[string]any, modifie
 		"status":  "success",
 		"intent":  intent,
 		"path":    path,
+		"headers": BuildHeaders(modMap),
 		"payload": payload,
 	}, nil
+}
+
+// Nano executes a NanoPod edge function (intent: nano:<fnName>).
+func (c *XexusEdge) Nano(fnName string, payload map[string]any, modifiers ...map[string]any) (map[string]any, error) {
+	clean := strings.TrimPrefix(fnName, "nano:")
+	return c.Execute("nano:"+clean, "/nano/"+clean, payload, modifiers...)
+}
+
+// Micro invokes a MicroPod backend intent (intent: micro:<action>).
+func (c *XexusEdge) Micro(action string, payload map[string]any, modifiers ...map[string]any) (map[string]any, error) {
+	clean := strings.TrimPrefix(action, "micro:")
+	return c.Execute("micro:"+clean, "/micro/"+clean, payload, modifiers...)
+}
+
+// Mini invokes a MiniPod GPU intent (intent: mini:<action>).
+func (c *XexusEdge) Mini(action string, payload map[string]any, modifiers ...map[string]any) (map[string]any, error) {
+	clean := strings.TrimPrefix(action, "mini:")
+	return c.Execute("mini:"+clean, "/mini/"+clean, payload, modifiers...)
 }
 
 // Get Queries an entity address from the Xexus Vault with automatic State Memory cache verification.

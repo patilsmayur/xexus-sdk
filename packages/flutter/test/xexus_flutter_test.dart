@@ -148,12 +148,12 @@ void main() {
     test('Decodes stealth byte sequences accurately', () {
       expect(XexusObfuscation.decodeWss(), equals('wss://'));
       expect(XexusObfuscation.decodeWs(), equals('ws://'));
-      expect(XexusObfuscation.decodeDefaultHost(), equals('localhost:8083'));
+      expect(XexusObfuscation.decodeDefaultHost(), equals('localhost:8084/edge/ws'));
     });
 
     test('Resolves xexus:// custom protocol to secure stream scheme', () {
       final resolved = XexusObfuscation.resolveEndpoint('xexus://edge.xexus.io');
-      expect(resolved, equals('wss://edge.xexus.io'));
+      expect(resolved, equals('wss://edge.xexus.io/edge/ws'));
     });
 
     test('Serializes XexusFrame and XexusModifiers to JSON', () {

@@ -24,7 +24,7 @@ export const UNIVERSAL_MODIFIERS = [
   '@safe', '@trx', '@sync', '@defer',
   '@projection', '->', '@paginate', '@limit', '@offset',
   '@latest', '@queue', '@retry', '@cache',
-  '@alert', '@wake', '@jitter', '@migrate', '@commit'
+  '@alert', '@wake', '@jitter', '@migrate', '@commit', '@2fa'
 ] as const;
 
 export class XexusValidationError extends Error {
@@ -285,6 +285,12 @@ export const VALIDATOR_MAP = {
       "flag": "migrate",
       "scope": "both",
       "type": "string"
+    },
+    {
+      "name": "@2fa",
+      "flag": "twoFa",
+      "scope": "both",
+      "type": "boolean"
     }
   ],
   "readOnlyIntents": [

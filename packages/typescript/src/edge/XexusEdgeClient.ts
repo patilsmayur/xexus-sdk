@@ -13,17 +13,18 @@ function getEdgePipe(endpoint?: string): string {
     const raw = endpoint.replace(/^xexus:\/\//, "").replace(/^core:\/\//, "");
     const protocolBytes = new Uint8Array([119, 115, 115, 58, 47, 47]);
     const scheme = new TextDecoder().decode(protocolBytes);
-    return `${scheme}${raw}`;
+    const suffix = raw.includes("/") ? "" : "/edge/ws";
+    return `${scheme}${raw}${suffix}`;
   }
   if (endpoint) return endpoint;
   
-  // Obfuscated default: ws://localhost:8083 or wss://edge.xexus.io
+  // Obfuscated default: ws://localhost:8084/edge/ws or wss://edge.xexus.io
   const envUrl = typeof process !== 'undefined' && process.env ? process.env.XEXUS_EDGE_URL : undefined;
   if (envUrl) return envUrl;
 
   const protocolBytes = new Uint8Array([119, 115, 58, 47, 47]);
   const scheme = new TextDecoder().decode(protocolBytes);
-  return `${scheme}localhost:8083`;
+  return `${scheme}localhost:8084/edge/ws`;
 }
 
 class XexusSecurePipe {
@@ -142,6 +143,9 @@ export class XexusEdge {
     if (modifiers.trx) headers["x-xexus-trx"] = "true";
     if (modifiers.jitter) headers["x-xexus-client-id"] = modifiers.jitter;
     if (modifiers.migrate) headers["x-xexus-version"] = modifiers.migrate;
+    if (modifiers.twoFa || modifiers['@2fa']) {
+      headers["x-xexus-modifiers"] = headers["x-xexus-modifiers"] ? `${headers["x-xexus-modifiers"]} @2fa` : "@2fa";
+    }
 
     return headers;
   }
@@ -224,6 +228,24 @@ export class XexusEdge {
         if (set.size === 0) this.subscriptions.delete(path);
       }
     };
+  }
+
+  /** Execute a NanoPod edge function (intent: nano:<fnName>) */
+  nano<T = any>(fnName: string, payload?: any, modifiers?: XexusModifiers): Promise<T> {
+    const clean = fnName.replace(/^nano:/, '');
+    return this.execute<T>(`nano:${clean}`, `/nano/${clean}`, payload, modifiers);
+  }
+
+  /** Invoke a MicroPod backend intent (intent: micro:<action>) */
+  micro<T = any>(action: string, payload?: any, modifiers?: XexusModifiers): Promise<T> {
+    const clean = action.replace(/^micro:/, '');
+    return this.execute<T>(`micro:${clean}`, `/micro/${clean}`, payload, { ...(modifiers || {}), target: 'micropod' } as any);
+  }
+
+  /** Invoke a MiniPod GPU intent (intent: mini:<action>) */
+  mini<T = any>(action: string, payload?: any, modifiers?: XexusModifiers): Promise<T> {
+    const clean = action.replace(/^mini:/, '');
+    return this.execute<T>(`mini:${clean}`, `/mini/${clean}`, payload, { ...(modifiers || {}), target: 'minipod' } as any);
   }
 
 
