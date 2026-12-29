@@ -7,11 +7,12 @@
 import { XexusModifiers } from './types';
 
 export const UNIVERSAL_INTENTS = [
-  'get', 'create', 'update', 'replace', 'drop', 'inspect',
-  'live', 'feed', 'signal',
-  'query', 'mutate', 'sub', 'call',
-  'emit', 'listen', 'bridge',
-  'sql', 'soap', 'blob', 'coap', 'iot', 'raw'
+  'sql', 'get', 'put', 'create', 'update', 'replace', 'del', 'drop', 'inspect',
+  'query', 'mutate',
+  'pub', 'sub', 'emit', 'listen', 'live', 'feed', 'signal',
+  'call', 'hook', 'blob', 'auth', 'cell',
+  // Legacy compatibility verbs
+  'bridge', 'soap', 'coap', 'iot', 'raw'
 ] as const;
 
 export type UniversalIntent = typeof UNIVERSAL_INTENTS[number];
@@ -21,11 +22,88 @@ export const READ_ONLY_INTENTS = new Set<string>([
 ]);
 
 export const UNIVERSAL_MODIFIERS = [
-  '@safe', '@trx', '@sync', '@defer',
-  '@projection', '->', '@paginate', '@limit', '@offset',
-  '@latest', '@queue', '@retry', '@cache',
-  '@alert', '@wake', '@jitter', '@migrate', '@commit', '@2fa'
+  '@safe', '@sync', '@defer', '@project', '@paginate', '@polybatch', '@batch', '@tx',
+  '@compress', '@latest', '@cache', '@raw', '@retry', '@shard', '@audit', '@stream',
+  '@pipe', '@2fa', '@rls', '@mtls', '@queue', '@commit', '@ttl', '@priority', '@xemail', '@mfa'
 ] as const;
+
+export const MODIFIER_ALIASES: Record<string, string> = {
+  '[+]': '@polybatch',
+  '@trx': '@tx',
+};
+
+const INLINE_MODIFIER_SET = new Set<string>([
+  ...UNIVERSAL_MODIFIERS,
+  ...Object.keys(MODIFIER_ALIASES),
+]);
+
+export const SUB_INTENTS: Record<string, readonly string[]> = {
+  blob: ['put', 'get', 'del'],
+  auth: ['sign', 'verify', 'revoke'],
+  cell: ['status', 'drain', 'migrate'],
+  drop: ['sub', 'table', 'compute/micropod', 'compute/minipod'],
+};
+
+export const SERVICE_NAMESPACES = [
+  'app_auth', 'vault', 'storage', 'billing', 'support', 'cicd', 'project', 'security',
+  'orgs', 'org', 'compute', 'domains', 'alerts', 'auth', 'notifications', 'apps',
+  'branches', 'xemail', 'diagnostics', 'enclave', 'function', 'projects', 'admin',
+  'console', 'db', 'deploy', 'edge', 'sanctum', 'user'
+] as const;
+
+/**
+ * Strictly validates the single Xexus intent directive syntax (mirrors xexus-core ValidateIntentSyntax):
+ *   "<intent>:<target> [@modifier...]"
+ */
+export function validateIntentSyntax(rawIntent: string): void {
+  if (!rawIntent || !rawIntent.trim()) {
+    throw new XexusValidationError('Intent cannot be empty.', 'MISSING_INTENT');
+  }
+  const trimmed = rawIntent.trim();
+  const lowerTrimmed = trimmed.toLowerCase();
+  if (lowerTrimmed.startsWith('xexus://')) {
+    throw new XexusValidationError(
+      "Legacy 'xexus://' prefix is not allowed; use '<intent>:<target> [@modifier...]'.",
+      'INVALID_SYNTAX'
+    );
+  }
+  if (lowerTrimmed.startsWith('sql:') || lowerTrimmed.startsWith('query:')) {
+    return;
+  }
+  if (rawIntent !== trimmed || trimmed.includes('  ')) {
+    throw new XexusValidationError('Extra spaces are not allowed in intent syntax.', 'INVALID_SYNTAX');
+  }
+  const arrowIdx = trimmed.indexOf('->');
+  const directive = arrowIdx >= 0 ? trimmed.slice(0, arrowIdx).trim() : trimmed;
+  const parts = directive.split(/\s+/).filter(Boolean);
+  if (parts.length === 0) {
+    throw new XexusValidationError('Intent cannot be empty.', 'MISSING_INTENT');
+  }
+  const seenMods = new Set<string>();
+  for (const tok of parts.slice(1)) {
+    const lt = tok.toLowerCase();
+    if (!INLINE_MODIFIER_SET.has(lt)) {
+      throw new XexusValidationError(`Unknown modifier or token "${tok}".`, 'INVALID_SYNTAX');
+    }
+    const canon = MODIFIER_ALIASES[lt] || lt;
+    if (seenMods.has(canon)) {
+      throw new XexusValidationError(`Duplicate modifier "${tok}".`, 'INVALID_SYNTAX');
+    }
+    seenMods.add(canon);
+  }
+  if (seenMods.has('@2fa') && seenMods.has('@mfa')) {
+    throw new XexusModifierConflictError(
+      'Conflicting modifiers: cannot combine @2fa and @mfa — use @mfa for strict mandatory MFA or @2fa for optional step-up.',
+      'CONFLICT_2FA_MFA'
+    );
+  }
+  if (seenMods.has('@raw') && seenMods.has('@project')) {
+    throw new XexusModifierConflictError(
+      'Conflicting modifiers: @raw binary bypass cannot be combined with @project field projection.',
+      'CONFLICT_RAW_PROJECT'
+    );
+  }
+}
 
 export class XexusValidationError extends Error {
   public readonly code: string;
@@ -422,15 +500,15 @@ export function validateMatrixRequest(
     hasRetry = Boolean(modifiers.retry || modifiers['@retry']);
     hasCache = Boolean((modifiers.cache !== undefined && modifiers.cache !== 0) || (modifiers['@cache'] !== undefined && modifiers['@cache'] !== 0));
 
-    if (modifiers.limit !== undefined && modifiers.limit !== null && modifiers.limit !== '') {
+    if (modifiers.limit !== undefined && modifiers.limit !== null && String(modifiers.limit) !== '') {
       limitVal = Number(modifiers.limit);
-    } else if (modifiers['@limit'] !== undefined && modifiers['@limit'] !== null && modifiers['@limit'] !== '') {
+    } else if (modifiers['@limit'] !== undefined && modifiers['@limit'] !== null && String(modifiers['@limit']) !== '') {
       limitVal = Number(modifiers['@limit']);
     }
 
-    if (modifiers.offset !== undefined && modifiers.offset !== null && modifiers.offset !== '') {
+    if (modifiers.offset !== undefined && modifiers.offset !== null && String(modifiers.offset) !== '') {
       offsetVal = Number(modifiers.offset);
-    } else if (modifiers['@offset'] !== undefined && modifiers['@offset'] !== null && modifiers['@offset'] !== '') {
+    } else if (modifiers['@offset'] !== undefined && modifiers['@offset'] !== null && String(modifiers['@offset']) !== '') {
       offsetVal = Number(modifiers['@offset']);
     }
   }
@@ -471,6 +549,25 @@ export function validateMatrixRequest(
       "Conflicting modifiers: cannot combine asynchronous @defer with synchronous payload modifiers (@paginate, @projection, @limit, @offset).",
       "CONFLICT_DEFER_SYNC_PAYLOAD"
     );
+  }
+
+  if (modifiers && typeof modifiers === 'object') {
+    const has2FA = Boolean(modifiers.twoFa || modifiers['@2fa']);
+    const hasMFA = Boolean(modifiers.mfa || modifiers['@mfa']);
+    if (has2FA && hasMFA) {
+      throw new XexusModifierConflictError(
+        "Conflicting modifiers: cannot combine @2fa and @mfa — use @mfa for strict mandatory MFA or @2fa for optional step-up.",
+        "CONFLICT_2FA_MFA"
+      );
+    }
+    const hasRaw = Boolean(modifiers.raw || modifiers['@raw']);
+    const hasProject = Boolean(modifiers.project || modifiers['@project'] || hasProjection);
+    if (hasRaw && hasProject) {
+      throw new XexusModifierConflictError(
+        "Conflicting modifiers: @raw binary bypass cannot be combined with @project field projection.",
+        "CONFLICT_RAW_PROJECT"
+      );
+    }
   }
 
   // 3. Intent vs Modifier Incompatibilities

@@ -8,9 +8,12 @@ import Foundation
 
 public enum XexusValidationError: Error, CustomStringConvertible {
     case unknownIntent(String)
+    case invalidSyntax(String)
     case conflictAlertWake
     case conflictLatestQueue
     case conflictDeferSyncPayload
+    case conflict2faMfa
+    case conflictRawProject
     case incompatibleTrxReadOnly(String)
     case incompatibleSyncReadOnly(String)
     case invalidLimit(Int)
@@ -19,9 +22,12 @@ public enum XexusValidationError: Error, CustomStringConvertible {
     public var description: String {
         switch self {
         case .unknownIntent(let i): return "[Xexus Package Validation] Unknown matrix intent: \(i)"
+        case .invalidSyntax(let msg): return "[Xexus Package Validation] \(msg)"
         case .conflictAlertWake: return "[Xexus Package Validation] Modifier conflict: @alert and @wake cannot both be applied."
         case .conflictLatestQueue: return "[Xexus Package Validation] Modifier conflict: @latest and @queue are mutually exclusive."
         case .conflictDeferSyncPayload: return "[Xexus Package Validation] Modifier conflict: @defer cannot be combined with response modifiers."
+        case .conflict2faMfa: return "[Xexus Package Validation] Modifier conflict: cannot combine @2fa and @mfa."
+        case .conflictRawProject: return "[Xexus Package Validation] Modifier conflict: @raw cannot be combined with @project."
         case .incompatibleTrxReadOnly(let i): return "[Xexus Package Validation] Incompatible modifier: @trx is not valid for read-only intent '\(i)'."
         case .incompatibleSyncReadOnly(let i): return "[Xexus Package Validation] Incompatible modifier: @sync is not valid for read-only intent '\(i)'."
         case .invalidLimit(let l): return "[Xexus Package Validation] Invalid @limit=\(l): must be between 1 and 10000."
@@ -64,16 +70,82 @@ public actor XexusEdge {
     private static let wssBytes: [UInt8] = [119, 115, 115, 58, 47, 47]
 
     public static let universalIntents: Set<String> = [
-        "get", "create", "update", "replace", "drop", "inspect",
-        "live", "feed", "signal",
-        "query", "mutate", "sub", "call",
-        "emit", "listen", "bridge",
-        "sql", "soap", "blob", "coap", "iot", "raw"
+        "sql", "get", "put", "create", "update", "replace", "del", "drop", "inspect",
+        "query", "mutate",
+        "pub", "sub", "emit", "listen", "live", "feed", "signal",
+        "call", "hook", "blob", "auth", "cell",
+        // Legacy compatibility verbs
+        "bridge", "soap", "coap", "iot", "raw"
+    ]
+
+    public static let universalModifiers: Set<String> = [
+        "@safe", "@sync", "@defer", "@project", "@paginate", "@polybatch", "@batch", "@tx",
+        "@compress", "@latest", "@cache", "@raw", "@retry", "@shard", "@audit", "@stream",
+        "@pipe", "@2fa", "@rls", "@mtls", "@queue", "@commit", "@ttl", "@priority", "@xemail", "@mfa"
+    ]
+
+    public static let modifierAliases: [String: String] = [
+        "[+]": "@polybatch",
+        "@trx": "@tx"
+    ]
+
+    public static let subIntents: [String: [String]] = [
+        "blob": ["put", "get", "del"],
+        "auth": ["sign", "verify", "revoke"],
+        "cell": ["status", "drain", "migrate"],
+        "drop": ["sub", "table", "compute/micropod", "compute/minipod"]
+    ]
+
+    public static let serviceNamespaces: Set<String> = [
+        "app_auth", "vault", "storage", "billing", "support", "cicd", "project", "security",
+        "orgs", "org", "compute", "domains", "alerts", "auth", "notifications", "apps",
+        "branches", "xemail", "diagnostics", "enclave", "function", "projects", "admin",
+        "console", "db", "deploy", "edge", "sanctum", "user"
     ]
 
     public static let readOnlyIntents: Set<String> = [
         "get", "inspect", "live", "feed", "listen", "sub", "query"
     ]
+
+    /// Strictly validates "<intent>:<target> [@modifier...]" (mirrors xexus-core).
+    public static func validateIntentSyntax(_ rawIntent: String) throws {
+        let trimmed = rawIntent.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty {
+            throw XexusValidationError.invalidSyntax("Intent cannot be empty.")
+        }
+        let lower = trimmed.lowercased()
+        if lower.hasPrefix("xexus://") {
+            throw XexusValidationError.invalidSyntax("Legacy 'xexus://' prefix is not allowed; use '<intent>:<target> [@modifier...]'.")
+        }
+        if lower.hasPrefix("sql:") || lower.hasPrefix("query:") { return }
+        if rawIntent != trimmed || trimmed.contains("  ") {
+            throw XexusValidationError.invalidSyntax("Extra spaces are not allowed in intent syntax.")
+        }
+        let directive: String
+        if let arrowRange = trimmed.range(of: "->") {
+            directive = String(trimmed[..<arrowRange.lowerBound]).trimmingCharacters(in: .whitespaces)
+        } else {
+            directive = trimmed
+        }
+        let parts = directive.split(whereSeparator: { $0.isWhitespace }).map(String.init)
+        guard !parts.isEmpty else {
+            throw XexusValidationError.invalidSyntax("Intent cannot be empty.")
+        }
+        var seen: Set<String> = []
+        for tok in parts.dropFirst() {
+            let lt = tok.lowercased()
+            if !universalModifiers.contains(lt) && modifierAliases[lt] == nil {
+                throw XexusValidationError.invalidSyntax("Unknown modifier or token '\(tok)'.")
+            }
+            let canon = modifierAliases[lt] ?? lt
+            if seen.contains(canon) {
+                throw XexusValidationError.invalidSyntax("Duplicate modifier '\(tok)'.")
+            }
+            seen.insert(canon)
+        }
+        if seen.contains("@2fa") && seen.contains("@mfa") { throw XexusValidationError.conflict2faMfa }
+        if seen.contains("@raw") && seen.contains("@project") { throw XexusValidationError.conflictRawProject }
+    }
 
     public static func validateMatrixRequest(intent: String, modifiers: [String: Any]? = nil) throws {
         let clean = intent.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
@@ -97,6 +169,12 @@ public actor XexusEdge {
         if hasAlert && hasWake { throw XexusValidationError.conflictAlertWake }
         if hasLatest && hasQueue { throw XexusValidationError.conflictLatestQueue }
         if hasDefer && (hasPaginate || hasProjection) { throw XexusValidationError.conflictDeferSyncPayload }
+        let has2FA = (mods["twoFa"] as? Bool == true) || (mods["two_fa"] as? Bool == true) || (mods["@2fa"] as? Bool == true)
+        let hasMFA = (mods["mfa"] as? Bool == true) || (mods["@mfa"] as? Bool == true)
+        if has2FA && hasMFA { throw XexusValidationError.conflict2faMfa }
+        let hasRaw = (mods["raw"] as? Bool == true) || (mods["@raw"] as? Bool == true)
+        let hasProject = (mods["project"] as? Bool == true) || (mods["@project"] as? Bool == true) || hasProjection
+        if hasRaw && hasProject { throw XexusValidationError.conflictRawProject }
 
         if readOnlyIntents.contains(clean) {
             if hasTrx { throw XexusValidationError.incompatibleTrxReadOnly(clean) }
@@ -125,8 +203,15 @@ public actor XexusEdge {
     public static func buildHeaders(modifiers: [String: Any]?) -> [String: String] {
         var headers: [String: String] = [:]
         guard let mods = modifiers else { return headers }
+        var flags: [String] = []
         if (mods["twoFa"] as? Bool == true) || (mods["two_fa"] as? Bool == true) || (mods["@2fa"] as? Bool == true) {
-            headers["x-xexus-modifiers"] = "@2fa"
+            flags.append("@2fa")
+        }
+        if (mods["mfa"] as? Bool == true) || (mods["@mfa"] as? Bool == true) {
+            flags.append("@mfa")
+        }
+        if !flags.isEmpty {
+            headers["x-xexus-modifiers"] = flags.joined(separator: " ")
         }
         return headers
     }

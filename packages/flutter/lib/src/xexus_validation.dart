@@ -8,21 +8,87 @@ import 'xexus_types.dart';
 
 class XexusValidation {
   static const Set<String> validIntents = {
-    // Core CRUD
-    'get', 'create', 'update', 'replace', 'drop', 'inspect',
-    // Real-Time
-    'live', 'feed', 'signal',
-    // RPC / Graph
-    'query', 'mutate', 'sub', 'call',
-    // Bus & Ingress
-    'emit', 'listen', 'bridge', 'hook',
-    // Specialized & Legacy
-    'sql', 'soap', 'blob', 'storage', 'raw',
+    // Canonical 23 verbs (synced with xexus-core)
+    'sql', 'get', 'put', 'create', 'update', 'replace', 'del', 'drop', 'inspect',
+    'query', 'mutate',
+    'pub', 'sub', 'emit', 'listen', 'live', 'feed', 'signal',
+    'call', 'hook', 'blob', 'auth', 'cell',
+    // Legacy compatibility
+    'bridge', 'soap', 'storage', 'raw',
   };
+
+  static const Set<String> universalModifiers = {
+    '@safe', '@sync', '@defer', '@project', '@paginate', '@polybatch', '@batch', '@tx',
+    '@compress', '@latest', '@cache', '@raw', '@retry', '@shard', '@audit', '@stream',
+    '@pipe', '@2fa', '@rls', '@mtls', '@queue', '@commit', '@ttl', '@priority', '@xemail', '@mfa',
+  };
+
+  static const Map<String, String> modifierAliases = {
+    '[+]': '@polybatch',
+    '@trx': '@tx',
+  };
+
+  static const Map<String, List<String>> subIntents = {
+    'blob': ['put', 'get', 'del'],
+    'auth': ['sign', 'verify', 'revoke'],
+    'cell': ['status', 'drain', 'migrate'],
+    'drop': ['sub', 'table', 'compute/micropod', 'compute/minipod'],
+  };
+
+  static const List<String> serviceNamespaces = [
+    'app_auth', 'vault', 'storage', 'billing', 'support', 'cicd', 'project', 'security',
+    'orgs', 'org', 'compute', 'domains', 'alerts', 'auth', 'notifications', 'apps',
+    'branches', 'xemail', 'diagnostics', 'enclave', 'function', 'projects', 'admin',
+    'console', 'db', 'deploy', 'edge', 'sanctum', 'user',
+  ];
 
   static const Set<String> readOnlyIntents = {
     'get', 'inspect', 'live', 'feed', 'listen', 'sub', 'query',
   };
+
+  /// Strictly validates "<intent>:<target> [@modifier...]" (mirrors xexus-core).
+  static void validateIntentSyntax(String rawIntent) {
+    final trimmed = rawIntent.trim();
+    if (trimmed.isEmpty) {
+      throw XexusException('Intent cannot be empty.', code: 'MISSING_INTENT');
+    }
+    final lowerTrimmed = trimmed.toLowerCase();
+    if (lowerTrimmed.startsWith('xexus://')) {
+      throw XexusException(
+        "Legacy 'xexus://' prefix is not allowed; use '<intent>:<target> [@modifier...]'.",
+        code: 'INVALID_SYNTAX',
+      );
+    }
+    if (lowerTrimmed.startsWith('sql:') || lowerTrimmed.startsWith('query:')) {
+      return;
+    }
+    if (rawIntent != trimmed || trimmed.contains('  ')) {
+      throw XexusException('Extra spaces are not allowed in intent syntax.', code: 'INVALID_SYNTAX');
+    }
+    final arrowIdx = trimmed.indexOf('->');
+    final directive = arrowIdx >= 0 ? trimmed.substring(0, arrowIdx).trim() : trimmed;
+    final parts = directive.split(RegExp(r'\s+')).where((e) => e.isNotEmpty).toList();
+    if (parts.isEmpty) {
+      throw XexusException('Intent cannot be empty.', code: 'MISSING_INTENT');
+    }
+    final seen = <String>{};
+    for (final tok in parts.skip(1)) {
+      final lt = tok.toLowerCase();
+      if (!universalModifiers.contains(lt) && !modifierAliases.containsKey(lt)) {
+        throw XexusException("Unknown modifier or token '$tok'.", code: 'INVALID_SYNTAX');
+      }
+      final canon = modifierAliases[lt] ?? lt;
+      if (!seen.add(canon)) {
+        throw XexusException("Duplicate modifier '$tok'.", code: 'INVALID_SYNTAX');
+      }
+    }
+    if (seen.contains('@2fa') && seen.contains('@mfa')) {
+      throw XexusException('Conflicting modifiers: cannot combine @2fa and @mfa.', code: 'CONFLICT_2FA_MFA');
+    }
+    if (seen.contains('@raw') && seen.contains('@project')) {
+      throw XexusException('Conflicting modifiers: @raw cannot be combined with @project.', code: 'CONFLICT_RAW_PROJECT');
+    }
+  }
 
   /// Validates an outbound intent request and its modifiers against the Matrix SSoT.
   static void validateRequest({

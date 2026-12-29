@@ -43,12 +43,84 @@ public class XexusEdge {
     private static final byte[] WS_BYTES = new byte[]{119, 115, 58, 47, 47};
 
     public static final Set<String> UNIVERSAL_INTENTS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
-        "get", "create", "update", "replace", "drop", "inspect",
-        "live", "feed", "signal",
-        "query", "mutate", "sub", "call",
-        "emit", "listen", "bridge",
-        "sql", "soap", "blob", "coap", "iot", "raw"
+        "sql", "get", "put", "create", "update", "replace", "del", "drop", "inspect",
+        "query", "mutate",
+        "pub", "sub", "emit", "listen", "live", "feed", "signal",
+        "call", "hook", "blob", "auth", "cell",
+        // Legacy compatibility verbs
+        "bridge", "soap", "coap", "iot", "raw"
     )));
+
+    public static final Set<String> UNIVERSAL_MODIFIERS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
+        "@safe", "@sync", "@defer", "@project", "@paginate", "@polybatch", "@batch", "@tx",
+        "@compress", "@latest", "@cache", "@raw", "@retry", "@shard", "@audit", "@stream",
+        "@pipe", "@2fa", "@rls", "@mtls", "@queue", "@commit", "@ttl", "@priority", "@xemail", "@mfa"
+    )));
+
+    public static final Map<String, String> MODIFIER_ALIASES;
+    public static final Map<String, List<String>> SUB_INTENTS;
+    public static final Set<String> SERVICE_NAMESPACES = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
+        "app_auth", "vault", "storage", "billing", "support", "cicd", "project", "security",
+        "orgs", "org", "compute", "domains", "alerts", "auth", "notifications", "apps",
+        "branches", "xemail", "diagnostics", "enclave", "function", "projects", "admin",
+        "console", "db", "deploy", "edge", "sanctum", "user"
+    )));
+
+    static {
+        Map<String, String> aliases = new HashMap<>();
+        aliases.put("[+]", "@polybatch");
+        aliases.put("@trx", "@tx");
+        MODIFIER_ALIASES = Collections.unmodifiableMap(aliases);
+
+        Map<String, List<String>> subs = new HashMap<>();
+        subs.put("blob", Arrays.asList("put", "get", "del"));
+        subs.put("auth", Arrays.asList("sign", "verify", "revoke"));
+        subs.put("cell", Arrays.asList("status", "drain", "migrate"));
+        subs.put("drop", Arrays.asList("sub", "table", "compute/micropod", "compute/minipod"));
+        SUB_INTENTS = Collections.unmodifiableMap(subs);
+    }
+
+    /** Strictly validates "<intent>:<target> [@modifier...]" (mirrors xexus-core). */
+    public static void validateIntentSyntax(String rawIntent) {
+        if (rawIntent == null || rawIntent.trim().isEmpty()) {
+            throw new XexusValidationError("Intent cannot be empty.", "MISSING_INTENT");
+        }
+        String trimmed = rawIntent.trim();
+        String lower = trimmed.toLowerCase();
+        if (lower.startsWith("xexus://")) {
+            throw new XexusValidationError("Legacy 'xexus://' prefix is not allowed; use '<intent>:<target> [@modifier...]'.", "INVALID_SYNTAX");
+        }
+        if (lower.startsWith("sql:") || lower.startsWith("query:")) {
+            return;
+        }
+        if (!rawIntent.equals(trimmed) || trimmed.contains("  ")) {
+            throw new XexusValidationError("Extra spaces are not allowed in intent syntax.", "INVALID_SYNTAX");
+        }
+        int arrowIdx = trimmed.indexOf("->");
+        String directive = arrowIdx >= 0 ? trimmed.substring(0, arrowIdx).trim() : trimmed;
+        String[] parts = directive.split("\\s+");
+        if (parts.length == 0 || parts[0].isEmpty()) {
+            throw new XexusValidationError("Intent cannot be empty.", "MISSING_INTENT");
+        }
+        Set<String> seen = new HashSet<>();
+        for (int i = 1; i < parts.length; i++) {
+            String tok = parts[i];
+            String lt = tok.toLowerCase();
+            if (!UNIVERSAL_MODIFIERS.contains(lt) && !MODIFIER_ALIASES.containsKey(lt)) {
+                throw new XexusValidationError("Unknown modifier or token '" + tok + "'.", "INVALID_SYNTAX");
+            }
+            String canon = MODIFIER_ALIASES.getOrDefault(lt, lt);
+            if (!seen.add(canon)) {
+                throw new XexusValidationError("Duplicate modifier '" + tok + "'.", "INVALID_SYNTAX");
+            }
+        }
+        if (seen.contains("@2fa") && seen.contains("@mfa")) {
+            throw new XexusModifierConflictError("Conflicting modifiers: cannot combine @2fa and @mfa.", "CONFLICT_2FA_MFA");
+        }
+        if (seen.contains("@raw") && seen.contains("@project")) {
+            throw new XexusModifierConflictError("Conflicting modifiers: @raw cannot be combined with @project.", "CONFLICT_RAW_PROJECT");
+        }
+    }
 
     public static final Set<String> READ_ONLY_INTENTS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
         "get", "inspect", "live", "feed", "listen", "sub", "query"
@@ -95,6 +167,16 @@ public class XexusEdge {
         }
         if (hasDefer && (hasPaginate || hasProjection)) {
             throw new XexusModifierConflictError("Modifier conflict: @defer cannot be combined with response payload modifiers.", "CONFLICT_DEFER_SYNC_PAYLOAD");
+        }
+        boolean has2FA = Boolean.TRUE.equals(modifiers.get("twoFa")) || Boolean.TRUE.equals(modifiers.get("two_fa")) || Boolean.TRUE.equals(modifiers.get("@2fa"));
+        boolean hasMFA = Boolean.TRUE.equals(modifiers.get("mfa")) || Boolean.TRUE.equals(modifiers.get("@mfa"));
+        if (has2FA && hasMFA) {
+            throw new XexusModifierConflictError("Modifier conflict: cannot combine @2fa and @mfa.", "CONFLICT_2FA_MFA");
+        }
+        boolean hasRaw = Boolean.TRUE.equals(modifiers.get("raw")) || Boolean.TRUE.equals(modifiers.get("@raw"));
+        boolean hasProject = Boolean.TRUE.equals(modifiers.get("project")) || Boolean.TRUE.equals(modifiers.get("@project")) || hasProjection;
+        if (hasRaw && hasProject) {
+            throw new XexusModifierConflictError("Modifier conflict: @raw cannot be combined with @project.", "CONFLICT_RAW_PROJECT");
         }
         if (READ_ONLY_INTENTS.contains(cleanIntent)) {
             if (hasTrx) {
@@ -151,8 +233,15 @@ public class XexusEdge {
     public static Map<String, String> buildHeaders(Map<String, Object> modifiers) {
         Map<String, String> headers = new HashMap<>();
         if (modifiers == null) return headers;
+        List<String> flags = new ArrayList<>();
         if (Boolean.TRUE.equals(modifiers.get("twoFa")) || Boolean.TRUE.equals(modifiers.get("two_fa")) || Boolean.TRUE.equals(modifiers.get("@2fa"))) {
-            headers.put("x-xexus-modifiers", "@2fa");
+            flags.add("@2fa");
+        }
+        if (Boolean.TRUE.equals(modifiers.get("mfa")) || Boolean.TRUE.equals(modifiers.get("@mfa"))) {
+            flags.add("@mfa");
+        }
+        if (!flags.isEmpty()) {
+            headers.put("x-xexus-modifiers", String.join(" ", flags));
         }
         return headers;
     }

@@ -5,23 +5,41 @@
 // ==============================================================================
 
 export interface XexusModifiers {
-  safe?: string;         // @safe idempotency token
-  sync?: boolean;        // @sync reactive pulse
-  defer?: boolean;       // @defer background thread
-  projection?: string;   // -> field mask
-  limit?: number;        // @paginate limit
-  offset?: number;       // @paginate offset
-  latest?: boolean;      // @latest client drop
-  queue?: boolean;       // @queue client throttle
+  safe?: string | boolean;    // @safe idempotency token
+  sync?: boolean;             // @sync reactive pulse
+  defer?: boolean;            // @defer background thread
+  project?: boolean | string; // @project server-side field mask
+  projection?: string;        // -> field mask (legacy alias)
+  paginate?: boolean;         // @paginate cursor/limit pagination
+  limit?: number;             // @paginate limit
+  offset?: number;            // @paginate offset
+  polybatch?: boolean;        // @polybatch / [+] concurrent sub-intents
+  batch?: boolean;            // @batch HyperIngest CopyFrom bulk insert
+  tx?: boolean;               // @tx atomic PostgreSQL transaction
+  trx?: boolean;              // @trx legacy alias for @tx
+  compress?: boolean;         // @compress Zstandard payload compression
+  latest?: boolean;           // @latest client drop-tail LIFO
+  cache?: number | boolean;   // @cache TTL in seconds
+  raw?: boolean;              // @raw binary bypass (incompatible with @project)
   retry?: boolean | { maxAttempts?: number; backoffMs?: number };
-  cache?: number;        // @cache TTL in seconds
-  alert?: string;        // @alert target device token
-  alertTitle?: string;   // @alert custom title
-  wake?: string;         // @wake target device token
-  trx?: boolean;         // @trx atomic outbox transaction
-  jitter?: string;       // @jitter client identifier
-  migrate?: string;      // @migrate schema version
-  twoFa?: boolean;       // @2fa step-up sudo 2FA verification
+  shard?: string | boolean;   // @shard pin to Xexus cell (MUM-01, DEL-01, BLR-01, SGP-01)
+  audit?: boolean;            // @audit append immutable record to intent_audit_log
+  stream?: boolean;           // @stream chunked micro-frame streaming
+  pipe?: boolean;             // @pipe sequential chained intents
+  twoFa?: boolean;            // @2fa optional step-up 2FA (mutually exclusive with @mfa)
+  mfa?: boolean;              // @mfa strict mandatory MFA (mutually exclusive with @2fa)
+  rls?: boolean;              // @rls PostgreSQL Row-Level Security claim injection
+  mtls?: boolean;             // @mtls TLS listener strict mTLS enforcement
+  queue?: boolean;            // @queue client leaky-bucket FIFO throttle
+  commit?: boolean;           // @commit offline journal replay marker
+  ttl?: number;               // @ttl override cache TTL (1..86400s)
+  priority?: boolean;         // @priority high-priority execution lane
+  xemail?: boolean;           // @xemail trigger enabled xemail automation
+  alert?: string;             // @alert target device token
+  alertTitle?: string;        // @alert custom title
+  wake?: string;              // @wake target device token
+  jitter?: string;            // @jitter client identifier
+  migrate?: string;           // @migrate schema version
   [key: string]: any;
 }
 

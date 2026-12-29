@@ -131,7 +131,7 @@ export class XexusEdge {
     const headers: Record<string, string> = {};
     if (!modifiers) return headers;
 
-    if (modifiers.safe) headers["x-xexus-idemp-token"] = modifiers.safe;
+    if (modifiers.safe) headers["x-xexus-idemp-token"] = typeof modifiers.safe === 'string' ? modifiers.safe : "true";
     if (modifiers.sync) headers["x-xexus-sync"] = "true";
     if (modifiers.defer) headers["x-xexus-defer"] = "true";
     if (modifiers.projection) headers["x-xexus-projection"] = modifiers.projection;
@@ -145,6 +145,9 @@ export class XexusEdge {
     if (modifiers.migrate) headers["x-xexus-version"] = modifiers.migrate;
     if (modifiers.twoFa || modifiers['@2fa']) {
       headers["x-xexus-modifiers"] = headers["x-xexus-modifiers"] ? `${headers["x-xexus-modifiers"]} @2fa` : "@2fa";
+    }
+    if (modifiers.mfa || modifiers['@mfa']) {
+      headers["x-xexus-modifiers"] = headers["x-xexus-modifiers"] ? `${headers["x-xexus-modifiers"]} @mfa` : "@mfa";
     }
 
     return headers;
@@ -179,8 +182,9 @@ export class XexusEdge {
           this.pendingRequests.set(token, {
             resolve: (val) => {
               if (modifiers?.cache) {
+                const ttlSec = typeof modifiers.cache === 'number' ? modifiers.cache : 30;
                 const cacheKey = `${intent}:${path}:${JSON.stringify(payload)}`;
-                this.cache.set(cacheKey, { data: val, expiry: Date.now() + (modifiers.cache! * 1000) });
+                this.cache.set(cacheKey, { data: val, expiry: Date.now() + (ttlSec * 1000) });
               }
               resolve(val);
             },

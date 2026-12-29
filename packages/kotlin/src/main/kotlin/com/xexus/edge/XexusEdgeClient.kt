@@ -46,12 +46,77 @@ class XexusEdge(
         private val WSS_BYTES = byteArrayOf(119, 115, 115, 58, 47, 47)
 
         val UNIVERSAL_INTENTS: Set<String> = setOf(
-            "get", "create", "update", "replace", "drop", "inspect",
-            "live", "feed", "signal",
-            "query", "mutate", "sub", "call",
-            "emit", "listen", "bridge",
-            "sql", "soap", "blob", "coap", "iot", "raw"
+            "sql", "get", "put", "create", "update", "replace", "del", "drop", "inspect",
+            "query", "mutate",
+            "pub", "sub", "emit", "listen", "live", "feed", "signal",
+            "call", "hook", "blob", "auth", "cell",
+            // Legacy compatibility verbs
+            "bridge", "soap", "coap", "iot", "raw"
         )
+
+        val UNIVERSAL_MODIFIERS: Set<String> = setOf(
+            "@safe", "@sync", "@defer", "@project", "@paginate", "@polybatch", "@batch", "@tx",
+            "@compress", "@latest", "@cache", "@raw", "@retry", "@shard", "@audit", "@stream",
+            "@pipe", "@2fa", "@rls", "@mtls", "@queue", "@commit", "@ttl", "@priority", "@xemail", "@mfa"
+        )
+
+        val MODIFIER_ALIASES: Map<String, String> = mapOf(
+            "[+]" to "@polybatch",
+            "@trx" to "@tx"
+        )
+
+        val SUB_INTENTS: Map<String, List<String>> = mapOf(
+            "blob" to listOf("put", "get", "del"),
+            "auth" to listOf("sign", "verify", "revoke"),
+            "cell" to listOf("status", "drain", "migrate"),
+            "drop" to listOf("sub", "table", "compute/micropod", "compute/minipod")
+        )
+
+        val SERVICE_NAMESPACES: Set<String> = setOf(
+            "app_auth", "vault", "storage", "billing", "support", "cicd", "project", "security",
+            "orgs", "org", "compute", "domains", "alerts", "auth", "notifications", "apps",
+            "branches", "xemail", "diagnostics", "enclave", "function", "projects", "admin",
+            "console", "db", "deploy", "edge", "sanctum", "user"
+        )
+
+        /** Strictly validates "<intent>:<target> [@modifier...]" (mirrors xexus-core). */
+        fun validateIntentSyntax(rawIntent: String) {
+            val trimmed = rawIntent.trim()
+            if (trimmed.isEmpty()) {
+                throw XexusValidationError("Intent cannot be empty.", "MISSING_INTENT")
+            }
+            val lower = trimmed.lowercase()
+            if (lower.startsWith("xexus://")) {
+                throw XexusValidationError("Legacy 'xexus://' prefix is not allowed; use '<intent>:<target> [@modifier...]'.", "INVALID_SYNTAX")
+            }
+            if (lower.startsWith("sql:") || lower.startsWith("query:")) return
+            if (rawIntent != trimmed || trimmed.contains("  ")) {
+                throw XexusValidationError("Extra spaces are not allowed in intent syntax.", "INVALID_SYNTAX")
+            }
+            val arrowIdx = trimmed.indexOf("->")
+            val directive = if (arrowIdx >= 0) trimmed.substring(0, arrowIdx).trim() else trimmed
+            val parts = directive.split(Regex("\\s+")).filter { it.isNotEmpty() }
+            if (parts.isEmpty()) {
+                throw XexusValidationError("Intent cannot be empty.", "MISSING_INTENT")
+            }
+            val seen = mutableSetOf<String>()
+            for (tok in parts.drop(1)) {
+                val lt = tok.lowercase()
+                if (lt !in UNIVERSAL_MODIFIERS && lt !in MODIFIER_ALIASES) {
+                    throw XexusValidationError("Unknown modifier or token '$tok'.", "INVALID_SYNTAX")
+                }
+                val canon = MODIFIER_ALIASES[lt] ?: lt
+                if (!seen.add(canon)) {
+                    throw XexusValidationError("Duplicate modifier '$tok'.", "INVALID_SYNTAX")
+                }
+            }
+            if ("@2fa" in seen && "@mfa" in seen) {
+                throw XexusModifierConflictError("Conflicting modifiers: cannot combine @2fa and @mfa.", "CONFLICT_2FA_MFA")
+            }
+            if ("@raw" in seen && "@project" in seen) {
+                throw XexusModifierConflictError("Conflicting modifiers: @raw cannot be combined with @project.", "CONFLICT_RAW_PROJECT")
+            }
+        }
 
         val READ_ONLY_INTENTS: Set<String> = setOf(
             "get", "inspect", "live", "feed", "listen", "sub", "query"
@@ -100,6 +165,16 @@ class XexusEdge(
             if (hasDefer && (hasPaginate || hasProjection)) {
                 throw XexusModifierConflictError("Modifier conflict: @defer cannot be combined with response modifiers.", "CONFLICT_DEFER_SYNC_PAYLOAD")
             }
+            val has2FA = modifiers["twoFa"] == true || modifiers["two_fa"] == true || modifiers["@2fa"] == true
+            val hasMFA = modifiers["mfa"] == true || modifiers["@mfa"] == true
+            if (has2FA && hasMFA) {
+                throw XexusModifierConflictError("Modifier conflict: cannot combine @2fa and @mfa.", "CONFLICT_2FA_MFA")
+            }
+            val hasRaw = modifiers["raw"] == true || modifiers["@raw"] == true
+            val hasProject = modifiers["project"] == true || modifiers["@project"] == true || hasProjection
+            if (hasRaw && hasProject) {
+                throw XexusModifierConflictError("Modifier conflict: @raw cannot be combined with @project.", "CONFLICT_RAW_PROJECT")
+            }
             if (clean in READ_ONLY_INTENTS) {
                 if (hasTrx) throw XexusModifierConflictError("Incompatible modifier: @trx is not valid for read-only intent '$clean'.", "INCOMPATIBLE_TRX_READONLY")
                 if (hasSync) throw XexusModifierConflictError("Incompatible modifier: @sync is not valid for read-only intent '$clean'.", "INCOMPATIBLE_SYNC_READONLY")
@@ -120,8 +195,15 @@ class XexusEdge(
     fun buildHeaders(modifiers: Map<String, Any>?): Map<String, String> {
         val headers = mutableMapOf<String, String>()
         if (modifiers == null) return headers
+        val flags = mutableListOf<String>()
         if (modifiers["twoFa"] == true || modifiers["two_fa"] == true || modifiers["@2fa"] == true) {
-            headers["x-xexus-modifiers"] = "@2fa"
+            flags.add("@2fa")
+        }
+        if (modifiers["mfa"] == true || modifiers["@mfa"] == true) {
+            flags.add("@mfa")
+        }
+        if (flags.isNotEmpty()) {
+            headers["x-xexus-modifiers"] = flags.joinToString(" ")
         }
         return headers
     }

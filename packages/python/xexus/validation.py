@@ -8,11 +8,12 @@ import re
 from typing import Any, Dict, Optional, Set, Union
 
 UNIVERSAL_INTENTS = (
-    "get", "create", "update", "replace", "drop", "inspect",
-    "live", "feed", "signal",
-    "query", "mutate", "sub", "call",
-    "emit", "listen", "bridge",
-    "sql", "soap", "blob", "coap", "iot", "raw"
+    "sql", "get", "put", "create", "update", "replace", "drop", "del", "inspect",
+    "query", "mutate",
+    "pub", "sub", "emit", "listen", "live", "feed", "signal",
+    "call", "hook", "blob", "auth", "cell",
+    # Legacy compatibility verbs
+    "bridge", "soap", "coap", "iot", "raw",
 )
 
 READ_ONLY_INTENTS: Set[str] = {
@@ -20,11 +21,72 @@ READ_ONLY_INTENTS: Set[str] = {
 }
 
 UNIVERSAL_MODIFIERS = (
-    "@safe", "@trx", "@sync", "@defer",
-    "@projection", "->", "@paginate", "@limit", "@offset",
-    "@latest", "@queue", "@retry", "@cache",
-    "@alert", "@wake", "@jitter", "@migrate", "@commit", "@2fa"
+    "@safe", "@sync", "@defer", "@project", "@paginate", "@polybatch", "@batch", "@tx",
+    "@compress", "@latest", "@cache", "@raw", "@retry", "@shard", "@audit", "@stream",
+    "@pipe", "@2fa", "@rls", "@mtls", "@queue", "@commit", "@ttl", "@priority", "@xemail", "@mfa",
 )
+
+MODIFIER_ALIASES: Dict[str, str] = {
+    "[+]": "@polybatch",
+    "@trx": "@tx",
+}
+
+_INLINE_MODIFIER_SET: Set[str] = set(UNIVERSAL_MODIFIERS) | set(MODIFIER_ALIASES.keys())
+
+SUB_INTENTS: Dict[str, tuple] = {
+    "blob": ("put", "get", "del"),
+    "auth": ("sign", "verify", "revoke"),
+    "cell": ("status", "drain", "migrate"),
+    "drop": ("sub", "table", "compute/micropod", "compute/minipod"),
+}
+
+SERVICE_NAMESPACES = (
+    "app_auth", "vault", "storage", "billing", "support", "cicd", "project", "security",
+    "orgs", "org", "compute", "domains", "alerts", "auth", "notifications", "apps",
+    "branches", "xemail", "diagnostics", "enclave", "function", "projects", "admin",
+    "console", "db", "deploy", "edge", "sanctum", "user",
+)
+
+
+def validate_intent_syntax(raw_intent: str) -> None:
+    """Strictly validates '<intent>:<target> [@modifier...]' (mirrors xexus-core)."""
+    if not raw_intent or not raw_intent.strip():
+        raise XexusValidationError("Intent cannot be empty.", "MISSING_INTENT")
+    trimmed = raw_intent.strip()
+    lower_trimmed = trimmed.lower()
+    if lower_trimmed.startswith("xexus://"):
+        raise XexusValidationError(
+            "Legacy 'xexus://' prefix is not allowed; use '<intent>:<target> [@modifier...]'.",
+            "INVALID_SYNTAX",
+        )
+    if lower_trimmed.startswith("sql:") or lower_trimmed.startswith("query:"):
+        return
+    if raw_intent != trimmed or "  " in trimmed:
+        raise XexusValidationError("Extra spaces are not allowed in intent syntax.", "INVALID_SYNTAX")
+    if "->" in trimmed:
+        trimmed = trimmed.split("->", 1)[0].strip()
+    parts = trimmed.split()
+    if not parts:
+        raise XexusValidationError("Intent cannot be empty.", "MISSING_INTENT")
+    seen: Set[str] = set()
+    for tok in parts[1:]:
+        lt = tok.lower()
+        if lt not in _INLINE_MODIFIER_SET:
+            raise XexusValidationError(f"Unknown modifier or token '{tok}'.", "INVALID_SYNTAX")
+        canon = MODIFIER_ALIASES.get(lt, lt)
+        if canon in seen:
+            raise XexusValidationError(f"Duplicate modifier '{tok}'.", "INVALID_SYNTAX")
+        seen.add(canon)
+    if "@2fa" in seen and "@mfa" in seen:
+        raise XexusModifierConflictError(
+            "Conflicting modifiers: cannot combine @2fa and @mfa.",
+            "CONFLICT_2FA_MFA",
+        )
+    if "@raw" in seen and "@project" in seen:
+        raise XexusModifierConflictError(
+            "Conflicting modifiers: @raw cannot be combined with @project.",
+            "CONFLICT_RAW_PROJECT",
+        )
 
 
 VALIDATOR_MAP: Dict[str, Any] = {
@@ -475,6 +537,18 @@ def validate_matrix_request(
             "Conflicting modifiers: cannot combine asynchronous @defer with synchronous payload modifiers (@paginate, @projection, @limit, @offset).",
             "CONFLICT_DEFER_SYNC_PAYLOAD"
         )
+
+    if modifiers:
+        if bool(modifiers.get("twoFa") or modifiers.get("@2fa")) and bool(modifiers.get("mfa") or modifiers.get("@mfa")):
+            raise XexusModifierConflictError(
+                "Conflicting modifiers: cannot combine @2fa and @mfa.",
+                "CONFLICT_2FA_MFA"
+            )
+        if bool(modifiers.get("raw") or modifiers.get("@raw")) and (bool(modifiers.get("project") or modifiers.get("@project")) or has_projection):
+            raise XexusModifierConflictError(
+                "Conflicting modifiers: @raw cannot be combined with @project.",
+                "CONFLICT_RAW_PROJECT"
+            )
 
     # 3. Intent vs Modifier Incompatibilities
     is_read_only = clean_intent in READ_ONLY_INTENTS

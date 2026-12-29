@@ -1,147 +1,44 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "XexusAdvancedModifiersSchema",
-  "version": "2.0.0-Universal",
-  "description": "Single Source of Truth for the 17 Advanced Modifiers in the Xexus Ecosystem.",
+  "title": "XexusCanonicalModifiersSchema",
+  "version": "3.0.0",
+  "description": "Single Source of Truth for all 26 canonical Xexus Wire Protocol modifiers (synced with xexus-core/internal/edge/protocol_catalog.go).",
+  "aliases": {
+    "[+]": "@polybatch",
+    "@trx": "@tx"
+  },
+  "conflicts": [
+    ["@2fa", "@mfa"],
+    ["@raw", "@project"],
+    ["@latest", "@queue"],
+    ["@alert", "@wake"]
+  ],
   "modifiers": [
-    {
-      "name": "@safe",
-      "flag": "safe",
-      "header": "x-xexus-idemp-token",
-      "scope": "both",
-      "description": "Enforces distributed idempotency via State Memory barriers, rejecting duplicates.",
-      "type": "string"
-    },
-    {
-      "name": "@sync",
-      "flag": "sync",
-      "header": "x-xexus-sync",
-      "scope": "both",
-      "description": "Dispatches real-time reactive invalidation pulses across the Mesh on state mutation.",
-      "type": "boolean"
-    },
-    {
-      "name": "@defer",
-      "flag": "defer",
-      "header": "x-xexus-defer",
-      "scope": "both",
-      "description": "Delegates execution to an asynchronous background Xexus Concurrent Thread.",
-      "type": "boolean"
-    },
-    {
-      "name": "->",
-      "flag": "projection",
-      "header": "x-xexus-projection",
-      "scope": "both",
-      "description": "Applies in-memory field projection masks, stripping unrequested JSON keys.",
-      "type": "string"
-    },
-    {
-      "name": "@paginate",
-      "flag": "paginate",
-      "header": "x-xexus-limit",
-      "secondaryHeader": "x-xexus-offset",
-      "scope": "both",
-      "description": "Generates cursor-based slice pagination with metadata headers.",
-      "type": "object"
-    },
-    {
-      "name": "@latest",
-      "flag": "latest",
-      "scope": "edge",
-      "description": "Client filter dropping superseded responses when newer requests resolve.",
-      "type": "boolean"
-    },
-    {
-      "name": "@queue",
-      "flag": "queue",
-      "scope": "edge",
-      "description": "Client-side leaky-bucket packet throttle preventing network inundation.",
-      "type": "boolean"
-    },
-    {
-      "name": "@retry",
-      "flag": "retry",
-      "scope": "edge",
-      "description": "Automatic exponential backoff retry mechanism paired with @safe idempotency.",
-      "type": "object"
-    },
-    {
-      "name": "@cache",
-      "flag": "cache",
-      "scope": "edge",
-      "description": "Stores state responses in local memory/IndexedDB for instant offline reads.",
-      "type": "number"
-    },
-    {
-      "name": "|",
-      "flag": "pipe",
-      "scope": "edge",
-      "description": "Hybrid pipe combining initial state fetch with real-time stream subscription.",
-      "type": "boolean"
-    },
-    {
-      "name": "[ + ]",
-      "flag": "batch",
-      "scope": "both",
-      "description": "Executes array batches concurrently over dedicated Xexus Threads.",
-      "type": "boolean"
-    },
-    {
-      "name": "xexus.commit()",
-      "flag": "commit",
-      "scope": "edge",
-      "description": "Flushes and synchronizes offline mutation journals once connection recovers.",
-      "type": "boolean"
-    },
-    {
-      "name": "@alert",
-      "flag": "alert",
-      "header": "x-xexus-alert-target",
-      "titleHeader": "x-xexus-alert-title",
-      "scope": "both",
-      "description": "Triggers urgent visible pager notifications and alarms on target mobile devices.",
-      "type": "string"
-    },
-    {
-      "name": "@wake",
-      "flag": "wake",
-      "header": "x-xexus-wake-target",
-      "scope": "both",
-      "description": "Dispatches silent background wake pulses to awaken mobile applications.",
-      "type": "string"
-    },
-    {
-      "name": "@trx",
-      "flag": "trx",
-      "header": "x-xexus-trx",
-      "scope": "both",
-      "description": "Coordinates atomic dual-writes pairing Vault storage with Outbox staging.",
-      "type": "boolean"
-    },
-    {
-      "name": "@jitter",
-      "flag": "jitter",
-      "header": "x-xexus-client-id",
-      "scope": "both",
-      "description": "Enforces token-bucket rate limits and burst protection at the Edge Tunnel.",
-      "type": "string"
-    },
-    {
-      "name": "@migrate",
-      "flag": "migrate",
-      "header": "x-xexus-version",
-      "scope": "both",
-      "description": "Mutates legacy payload formats in RAM before matrix handlers execute.",
-      "type": "string"
-    },
-    {
-      "name": "@2fa",
-      "flag": "twoFa",
-      "header": "x-xexus-modifiers",
-      "scope": "both",
-      "description": "Enforces step-up sudo 2FA verification (Passkey/TOTP) before executing sensitive intents.",
-      "type": "boolean"
-    }
+    { "name": "@safe", "key": "SAFE", "bit": 0, "hex": "0x0001", "enforcement": "server", "description": "Idempotency barrier (15m TTL cache); duplicate requests replay ACK without mutating DB." },
+    { "name": "@sync", "key": "SYNC", "bit": 1, "hex": "0x0002", "enforcement": "server", "description": "Invalidates read cache across scope after successful mutating intent." },
+    { "name": "@defer", "key": "DEFER", "bit": 2, "hex": "0x0004", "enforcement": "server", "description": "Returns instant 202 ACK with task_id and runs on bounded 4-worker background pool." },
+    { "name": "@project", "key": "PROJECT", "bit": 3, "hex": "0x0008", "enforcement": "server", "description": "Server-side JSON field projection (-> { ... }) stripping unrequested or !excluded keys." },
+    { "name": "@paginate", "key": "PAGINATE", "bit": 4, "hex": "0x0010", "enforcement": "server", "description": "Keyset cursor / bounded LIMIT pagination on query intents." },
+    { "name": "@polybatch", "key": "POLYBATCH", "bit": 5, "hex": "0x0020", "enforcement": "server", "description": "Executes up to 16 sub-intents concurrently (max 4 in-flight) in one frame. Alias: [+]." },
+    { "name": "@batch", "key": "BATCH", "bit": 6, "hex": "0x0040", "enforcement": "server", "description": "HyperIngest CopyFrom bulk insert mode for put:/create: intents." },
+    { "name": "@tx", "key": "TX", "bit": 7, "hex": "0x0080", "enforcement": "server", "description": "Atomic BEGIN...COMMIT PostgreSQL transaction wrapper (rollback on error). Alias: @trx." },
+    { "name": "@compress", "key": "COMPRESS", "bit": 8, "hex": "0x0100", "enforcement": "server", "description": "Real Zstandard (zstd) compression when serialized payload exceeds 1024 bytes." },
+    { "name": "@latest", "key": "LATEST", "bit": 9, "hex": "0x0200", "enforcement": "client", "description": "Drop-tail LIFO delivery discarding stale UI responses." },
+    { "name": "@cache", "key": "CACHE", "bit": 10, "hex": "0x0400", "enforcement": "server", "description": "Sub-ms read-through memory cache (default 30s TTL, overridable via @ttl)." },
+    { "name": "@raw", "key": "RAW", "bit": 11, "hex": "0x0800", "enforcement": "server", "description": "Raw binary bypass marker (incompatible with @project)." },
+    { "name": "@retry", "key": "RETRY", "bit": 12, "hex": "0x1000", "enforcement": "client", "description": "Client exponential backoff retry directive (pair with @safe)." },
+    { "name": "@shard", "key": "SHARD", "bit": 13, "hex": "0x2000", "enforcement": "server", "description": "Validates and pins request to a real Xexus cell (MUM-01, DEL-01, BLR-01, SGP-01)." },
+    { "name": "@audit", "key": "AUDIT", "bit": 14, "hex": "0x4000", "enforcement": "server", "description": "Appends immutable execution record to public.intent_audit_log asynchronously." },
+    { "name": "@stream", "key": "STREAM", "bit": 15, "hex": "0x8000", "enforcement": "server", "description": "Chunked micro-frame streaming delivery over WebSocket." },
+    { "name": "@pipe", "key": "PIPE", "bit": 16, "hex": "0x10000", "enforcement": "server", "description": "Executes up to 12 sequential intents passing _prev_result between steps." },
+    { "name": "@2fa", "key": "TWO_FA", "bit": 17, "hex": "0x20000", "enforcement": "server", "description": "Enforces 15-minute step-up 2FA (Passkey/TOTP) sudo window in RAM. Mutually exclusive with @mfa." },
+    { "name": "@rls", "key": "RLS", "bit": 18, "hex": "0x40000", "enforcement": "global", "description": "Always-on PostgreSQL Row-Level Security (SET LOCAL) claim injection." },
+    { "name": "@mtls", "key": "MTLS", "bit": 19, "hex": "0x80000", "enforcement": "global", "description": "Enforced at TLS listener layer when strict mTLS is enabled." },
+    { "name": "@queue", "key": "QUEUE", "bit": 20, "hex": "0x100000", "enforcement": "client", "description": "Client-side lossless FIFO leaky-bucket traffic shaper." },
+    { "name": "@commit", "key": "COMMIT", "bit": 21, "hex": "0x200000", "enforcement": "client", "description": "Client-side offline journal replay marker (pair with @safe)." },
+    { "name": "@ttl", "key": "TTL", "bit": 22, "hex": "0x400000", "enforcement": "server", "description": "Overrides read-cache TTL via x-xexus-ttl (1..86400 seconds)." },
+    { "name": "@priority", "key": "PRIORITY", "bit": 23, "hex": "0x800000", "enforcement": "server", "description": "Reserves slot in dedicated high-priority execution lane (32 slots)." },
+    { "name": "@xemail", "key": "XEMAIL", "bit": 24, "hex": "0x1000000", "enforcement": "server_event", "description": "Checks enabled public.xemail_automations and emits live xemail/trigger event." },
+    { "name": "@mfa", "key": "MFA", "bit": 25, "hex": "0x2000000", "enforcement": "server", "description": "Strict mandatory MFA: fails closed unless user has MFA enrolled and an active Passkey/TOTP step-up session. Mutually exclusive with @2fa." }
   ]
 }

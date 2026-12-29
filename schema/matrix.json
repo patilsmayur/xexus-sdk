@@ -1,206 +1,68 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "XexusUniversalMatrixSchema",
-  "version": "2.0.0-Universal",
-  "description": "Single Source of Truth for the 22 Universal Paradigm Matrix Intents.",
-  "intents": [
-    {
-      "name": "get",
-      "category": "vault",
-      "direction": "request_reply",
-      "targetRole": "both",
-      "wirePrefix": "xexus/req",
-      "description": "Queries an entity address from the Xexus Vault with automatic State Memory cache verification.",
-      "returns": "object"
-    },
-    {
-      "name": "create",
-      "category": "vault",
-      "direction": "request_reply",
-      "targetRole": "both",
-      "wirePrefix": "xexus/req",
-      "description": "Instantiates a new state entity inside the Xexus Vault with collision protection.",
-      "returns": "object"
-    },
-    {
-      "name": "update",
-      "category": "vault",
-      "direction": "request_reply",
-      "targetRole": "both",
-      "wirePrefix": "xexus/req",
-      "description": "Performs an atomic attribute merge into an existing Vault entity, advancing the revision counter.",
-      "returns": "object"
-    },
-    {
-      "name": "replace",
-      "category": "vault",
-      "direction": "request_reply",
-      "targetRole": "both",
-      "wirePrefix": "xexus/req",
-      "description": "Replaces the entire entity record in the Vault with a fresh payload snapshot.",
-      "returns": "object"
-    },
-    {
-      "name": "drop",
-      "category": "vault",
-      "direction": "request_reply",
-      "targetRole": "both",
-      "wirePrefix": "xexus/req",
-      "description": "Permanently purges an entity address from the Vault and evicts memory barriers.",
-      "returns": "object"
-    },
-    {
-      "name": "inspect",
-      "category": "vault",
-      "direction": "request_reply",
-      "targetRole": "both",
-      "wirePrefix": "xexus/req",
-      "description": "Returns metadata attributes (revision, update timestamp, byte size) without loading payload.",
-      "returns": "object"
-    },
-    {
-      "name": "live",
-      "category": "realtime",
-      "direction": "stream",
-      "targetRole": "edge",
-      "wirePrefix": "xexus/live",
-      "description": "Subscribes the client tunnel to an ongoing live reactive stream over the Mesh.",
-      "returns": "stream"
-    },
-    {
-      "name": "feed",
-      "category": "realtime",
-      "direction": "broadcast",
-      "targetRole": "both",
-      "wirePrefix": "xexus/feed",
-      "description": "Dispatches high-frequency continuous data frames into the Xexus Mesh Engine.",
-      "returns": "void"
-    },
-    {
-      "name": "signal",
-      "category": "realtime",
-      "direction": "broadcast",
-      "targetRole": "both",
-      "wirePrefix": "xexus/signal",
-      "description": "Fires lightweight ephemeral trigger pulses with zero database overhead.",
-      "returns": "void"
-    },
-    {
-      "name": "query",
-      "category": "rpc",
-      "direction": "request_reply",
-      "targetRole": "both",
-      "wirePrefix": "xexus/req",
-      "description": "Executes a synchronous distributed query graph across backend workers.",
-      "returns": "object"
-    },
-    {
-      "name": "mutate",
-      "category": "rpc",
-      "direction": "request_reply",
-      "targetRole": "both",
-      "wirePrefix": "xexus/req",
-      "description": "Dispatches synchronous command mutations requiring transactional confirmations.",
-      "returns": "object"
-    },
-    {
-      "name": "sub",
-      "category": "rpc",
-      "direction": "stream",
-      "targetRole": "both",
-      "wirePrefix": "xexus/sub",
-      "description": "Attaches a reactive graph observer to listen for localized state transitions.",
-      "returns": "stream"
-    },
-    {
-      "name": "call",
-      "category": "rpc",
-      "direction": "request_reply",
-      "targetRole": "both",
-      "wirePrefix": "xexus/req",
-      "description": "Executes direct remote procedure calls routed to registered Mesh backend workers.",
-      "returns": "object"
-    },
-    {
-      "name": "emit",
-      "category": "bus",
-      "direction": "broadcast",
-      "targetRole": "worker",
-      "wirePrefix": "xexus/events",
-      "description": "Publishes an immutable event to the persistent Xexus Mesh stream.",
-      "returns": "void"
-    },
-    {
-      "name": "listen",
-      "category": "bus",
-      "direction": "stream",
-      "targetRole": "worker",
-      "wirePrefix": "xexus/listen",
-      "description": "Subscribes a backend worker group to consume persistent event streams.",
-      "returns": "stream"
-    },
-    {
-      "name": "bridge",
-      "category": "bus",
-      "direction": "request_reply",
-      "targetRole": "worker",
-      "wirePrefix": "xexus/bridge",
-      "description": "Ingests data from external bridges, recording audit entries in the Vault.",
-      "returns": "object"
-    },
-    {
-      "name": "sql",
-      "category": "specialized",
-      "direction": "request_reply",
-      "targetRole": "worker",
-      "wirePrefix": "xexus/req",
-      "description": "Executes direct administrative SQL evaluations within the Vault.",
-      "returns": "array"
-    },
-    {
-      "name": "soap",
-      "category": "specialized",
-      "direction": "request_reply",
-      "targetRole": "both",
-      "wirePrefix": "xexus/req",
-      "description": "Normalizes enterprise XML envelopes into standardized Xexus structures.",
-      "returns": "object"
-    },
-    {
-      "name": "blob",
-      "category": "specialized",
-      "direction": "request_reply",
-      "targetRole": "both",
-      "wirePrefix": "xexus/req",
-      "description": "Transfers arbitrary binary assets to and from Vault object storage.",
-      "returns": "binary"
-    },
-    {
-      "name": "coap",
-      "category": "specialized",
-      "direction": "broadcast",
-      "targetRole": "both",
-      "wirePrefix": "xexus/req",
-      "description": "Ingests compact telemetry from constrained hardware devices.",
-      "returns": "void"
-    },
-    {
-      "name": "iot",
-      "category": "specialized",
-      "direction": "broadcast",
-      "targetRole": "both",
-      "wirePrefix": "xexus/req",
-      "description": "Streams microsecond-stamped time-series records directly into the Vault.",
-      "returns": "void"
-    },
-    {
-      "name": "raw",
-      "category": "specialized",
-      "direction": "request_reply",
-      "targetRole": "both",
-      "wirePrefix": "xexus/req",
-      "description": "Bypasses transformations for zero-overhead binary pipe streaming.",
-      "returns": "binary"
-    }
+  "title": "XexusCanonicalMatrixSchema",
+  "version": "3.0.0",
+  "description": "Single Source of Truth for the 23 canonical verbs, 4 fixed sub-intent maps, and 29 service namespaces (synced with xexus-core/internal/edge/protocol_catalog.go).",
+  "verbs": [
+    { "verb": "sql", "category": "Vault CRUD", "runtime": "handlers_and_edge", "description": "Parameterized SQL query over Xexus Vault." },
+    { "verb": "get", "category": "Vault CRUD", "runtime": "handlers_and_edge", "description": "Indexed tuple lookup or live resource fetch (explicit table required)." },
+    { "verb": "put", "category": "Vault CRUD", "runtime": "edge_runtime", "description": "Atomic upsert mutation with @batch support (explicit table required)." },
+    { "verb": "create", "category": "Vault CRUD", "runtime": "handlers_and_edge", "description": "Create a new resource or table record." },
+    { "verb": "update", "category": "Vault CRUD", "runtime": "handlers_and_edge", "description": "Partial update on an existing resource." },
+    { "verb": "replace", "category": "Vault CRUD", "runtime": "handlers_and_edge", "description": "Full replacement of an existing resource." },
+    { "verb": "del", "category": "Vault CRUD", "runtime": "edge_runtime", "description": "Bounded tombstone delete / eviction (explicit table required)." },
+    { "verb": "drop", "category": "Vault CRUD", "runtime": "handlers_and_edge", "description": "Drop resource, pod, subscription, or table." },
+    { "verb": "inspect", "category": "Vault CRUD", "runtime": "handlers_and_edge", "description": "Inspect schema, metadata, or capabilities." },
+    { "verb": "query", "category": "Graph & RPC", "runtime": "handlers_and_edge", "description": "Synchronous graph/mesh query." },
+    { "verb": "mutate", "category": "Graph & RPC", "runtime": "handlers_and_edge", "description": "Transactional graph/mesh mutation." },
+    { "verb": "pub", "category": "PubSub & Stream", "runtime": "edge_runtime", "description": "Publish message to tenant NATS subject." },
+    { "verb": "sub", "category": "PubSub & Stream", "runtime": "handlers_and_edge", "description": "Subscribe to live tenant NATS channel." },
+    { "verb": "emit", "category": "PubSub & Stream", "runtime": "handlers_and_edge", "description": "Emit immutable event onto mesh stream." },
+    { "verb": "listen", "category": "PubSub & Stream", "runtime": "handlers_and_edge", "description": "Attach persistent event stream listener." },
+    { "verb": "live", "category": "PubSub & Stream", "runtime": "handlers_and_edge", "description": "Real-time bidirectional channel subscription." },
+    { "verb": "feed", "category": "PubSub & Stream", "runtime": "handlers_and_edge", "description": "Streaming telemetry/logs feed." },
+    { "verb": "signal", "category": "PubSub & Stream", "runtime": "handlers_and_edge", "description": "Zero-persistence lightweight pulse." },
+    { "verb": "call", "category": "RPC & Services", "runtime": "handlers_and_edge", "description": "Direct service/procedure invocation." },
+    { "verb": "hook", "category": "RPC & Services", "runtime": "handlers_and_edge", "description": "Webhook / inbound event bridge handler." },
+    { "verb": "blob", "category": "Crate Storage", "runtime": "handlers_and_edge", "description": "Binary object upload/fetch/delete." },
+    { "verb": "auth", "category": "Identity & Auth", "runtime": "edge_runtime", "description": "Token sign, verify, and revoke." },
+    { "verb": "cell", "category": "Fleet & Cluster", "runtime": "edge_runtime", "description": "Cell status, drain, and migrate operations." }
+  ],
+  "sub_intents": {
+    "blob": ["put", "get", "del"],
+    "auth": ["sign", "verify", "revoke"],
+    "cell": ["status", "drain", "migrate"],
+    "drop": ["sub", "table", "compute/micropod", "compute/minipod"]
+  },
+  "namespaces": [
+    { "namespace": "app_auth", "prefix": "call:app_auth/*", "canonical": true },
+    { "namespace": "vault", "prefix": "call:vault/*", "canonical": true },
+    { "namespace": "storage", "prefix": "call:storage/*", "canonical": true },
+    { "namespace": "billing", "prefix": "call:billing/*", "canonical": true },
+    { "namespace": "support", "prefix": "call:support/*", "canonical": true },
+    { "namespace": "cicd", "prefix": "call:cicd/*", "canonical": true },
+    { "namespace": "project", "prefix": "call:project/*", "canonical": true },
+    { "namespace": "security", "prefix": "call:security/*", "canonical": true },
+    { "namespace": "orgs", "prefix": "call:orgs/*", "canonical": true },
+    { "namespace": "org", "prefix": "call:org/*", "canonical": false, "alias_of": "orgs" },
+    { "namespace": "compute", "prefix": "call:compute/*", "canonical": true },
+    { "namespace": "domains", "prefix": "call:domains/*", "canonical": true },
+    { "namespace": "alerts", "prefix": "call:alerts/*", "canonical": true },
+    { "namespace": "auth", "prefix": "call:auth/*", "canonical": true },
+    { "namespace": "notifications", "prefix": "call:notifications/*", "canonical": true },
+    { "namespace": "apps", "prefix": "call:apps/*", "canonical": true },
+    { "namespace": "branches", "prefix": "call:branches/*", "canonical": true },
+    { "namespace": "xemail", "prefix": "call:xemail/*", "canonical": true },
+    { "namespace": "diagnostics", "prefix": "call:diagnostics/*", "canonical": true },
+    { "namespace": "enclave", "prefix": "call:enclave/*", "canonical": true },
+    { "namespace": "function", "prefix": "call:function/*", "canonical": true },
+    { "namespace": "projects", "prefix": "call:projects/*", "canonical": false, "alias_of": "project" },
+    { "namespace": "admin", "prefix": "call:admin/*", "canonical": true },
+    { "namespace": "console", "prefix": "call:console/*", "canonical": true },
+    { "namespace": "db", "prefix": "call:db/*", "canonical": true },
+    { "namespace": "deploy", "prefix": "call:deploy/*", "canonical": true },
+    { "namespace": "edge", "prefix": "call:edge/*", "canonical": true },
+    { "namespace": "sanctum", "prefix": "call:sanctum/*", "canonical": true },
+    { "namespace": "user", "prefix": "call:user/*", "canonical": true }
   ]
 }

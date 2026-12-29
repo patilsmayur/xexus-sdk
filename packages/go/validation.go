@@ -13,11 +13,104 @@ import (
 )
 
 var UniversalIntents = []string{
-	"get", "create", "update", "replace", "drop", "inspect",
-	"live", "feed", "signal",
-	"query", "mutate", "sub", "call",
-	"emit", "listen", "bridge",
-	"sql", "soap", "blob", "coap", "iot", "raw",
+	"sql", "get", "put", "create", "update", "replace", "del", "drop", "inspect",
+	"query", "mutate",
+	"pub", "sub", "emit", "listen", "live", "feed", "signal",
+	"call", "hook", "blob", "auth", "cell",
+	// Legacy compatibility verbs
+	"bridge", "soap", "coap", "iot", "raw",
+}
+
+// UniversalModifiers lists all 26 canonical inline modifiers (synced with xexus-core).
+var UniversalModifiers = []string{
+	"@safe", "@sync", "@defer", "@project", "@paginate", "@polybatch", "@batch", "@tx",
+	"@compress", "@latest", "@cache", "@raw", "@retry", "@shard", "@audit", "@stream",
+	"@pipe", "@2fa", "@rls", "@mtls", "@queue", "@commit", "@ttl", "@priority", "@xemail", "@mfa",
+}
+
+var ModifierAliases = map[string]string{
+	"[+]":  "@polybatch",
+	"@trx": "@tx",
+}
+
+// SubIntents maps the 4 parent verbs that enforce fixed sub-intents.
+var SubIntents = map[string][]string{
+	"blob": {"put", "get", "del"},
+	"auth": {"sign", "verify", "revoke"},
+	"cell": {"status", "drain", "migrate"},
+	"drop": {"sub", "table", "compute/micropod", "compute/minipod"},
+}
+
+// ServiceNamespaces lists all 29 live call:<namespace>/* namespaces (27 canonical + 2 aliases).
+var ServiceNamespaces = []string{
+	"app_auth", "vault", "storage", "billing", "support", "cicd", "project", "security",
+	"orgs", "org", "compute", "domains", "alerts", "auth", "notifications", "apps",
+	"branches", "xemail", "diagnostics", "enclave", "function", "projects", "admin",
+	"console", "db", "deploy", "edge", "sanctum", "user",
+}
+
+var inlineModifierSet = func() map[string]bool {
+	m := make(map[string]bool, len(UniversalModifiers)+len(ModifierAliases))
+	for _, mod := range UniversalModifiers {
+		m[mod] = true
+	}
+	for alias := range ModifierAliases {
+		m[alias] = true
+	}
+	return m
+}()
+
+// ValidateIntentSyntax strictly validates "<intent>:<target> [@modifier...]" (mirrors xexus-core).
+func ValidateIntentSyntax(rawIntent string) error {
+	trimmed := strings.TrimSpace(rawIntent)
+	if trimmed == "" {
+		return &XexusValidationError{Code: "MISSING_INTENT", Message: "Intent cannot be empty."}
+	}
+	lowerTrimmed := strings.ToLower(trimmed)
+	if strings.HasPrefix(lowerTrimmed, "xexus://") {
+		return &XexusValidationError{Code: "INVALID_SYNTAX", Message: "Legacy 'xexus://' prefix is not allowed; use '<intent>:<target> [@modifier...]'."}
+	}
+	if strings.HasPrefix(lowerTrimmed, "sql:") || strings.HasPrefix(lowerTrimmed, "query:") {
+		return nil
+	}
+	if rawIntent != trimmed || strings.Contains(trimmed, "  ") {
+		return &XexusValidationError{Code: "INVALID_SYNTAX", Message: "Extra spaces are not allowed in intent syntax."}
+	}
+	if arrowIdx := strings.Index(trimmed, "->"); arrowIdx >= 0 {
+		trimmed = strings.TrimSpace(trimmed[:arrowIdx])
+	}
+	parts := strings.Fields(trimmed)
+	if len(parts) == 0 {
+		return &XexusValidationError{Code: "MISSING_INTENT", Message: "Intent cannot be empty."}
+	}
+	seenMods := map[string]bool{}
+	for _, tok := range parts[1:] {
+		lt := strings.ToLower(tok)
+		if !inlineModifierSet[lt] {
+			return &XexusValidationError{Code: "INVALID_SYNTAX", Message: fmt.Sprintf("Unknown modifier or token %q.", tok)}
+		}
+		canon := lt
+		if alias, ok := ModifierAliases[lt]; ok {
+			canon = alias
+		}
+		if seenMods[canon] {
+			return &XexusValidationError{Code: "INVALID_SYNTAX", Message: fmt.Sprintf("Duplicate modifier %q.", tok)}
+		}
+		seenMods[canon] = true
+	}
+	if seenMods["@2fa"] && seenMods["@mfa"] {
+		return &XexusModifierConflictError{XexusValidationError: XexusValidationError{
+			Code:    "CONFLICT_2FA_MFA",
+			Message: "Conflicting modifiers: cannot combine @2fa and @mfa.",
+		}}
+	}
+	if seenMods["@raw"] && seenMods["@project"] {
+		return &XexusModifierConflictError{XexusValidationError: XexusValidationError{
+			Code:    "CONFLICT_RAW_PROJECT",
+			Message: "Conflicting modifiers: @raw cannot be combined with @project.",
+		}}
+	}
+	return nil
 }
 
 var readOnlyIntentsMap = map[string]bool{
@@ -164,6 +257,23 @@ func ValidateMatrixRequest(intent string, modifiers map[string]any, roles ...str
 			XexusValidationError: XexusValidationError{
 				Code:    "CONFLICT_DEFER_SYNC_PAYLOAD",
 				Message: "Conflicting modifiers: cannot combine asynchronous @defer with synchronous payload modifiers (@paginate, @projection, @limit, @offset).",
+			},
+		}
+	}
+
+	if toBool(getVal(modifiers, "twoFa", "2fa", "@2fa")) && toBool(getVal(modifiers, "mfa", "@mfa")) {
+		return &XexusModifierConflictError{
+			XexusValidationError: XexusValidationError{
+				Code:    "CONFLICT_2FA_MFA",
+				Message: "Conflicting modifiers: cannot combine @2fa and @mfa.",
+			},
+		}
+	}
+	if toBool(getVal(modifiers, "raw", "@raw")) && (toBool(getVal(modifiers, "project", "@project")) || hasProjection) {
+		return &XexusModifierConflictError{
+			XexusValidationError: XexusValidationError{
+				Code:    "CONFLICT_RAW_PROJECT",
+				Message: "Conflicting modifiers: @raw cannot be combined with @project.",
 			},
 		}
 	}
